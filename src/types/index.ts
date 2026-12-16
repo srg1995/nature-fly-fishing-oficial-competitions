@@ -28,7 +28,18 @@ export interface Provincia {
 }
 
 // ─── Competitions ─────────────────────────────────────────────────────────────
-export type NivelCompeticion = "nacional" | "autonomica" | "provincial";
+export type ModalidadCompeticion =
+  | "salmonidos_mosca"
+  | "salmonidos_lance"
+  | "salmonidos_mosca_duos"
+  | "salmonidos_lance_duos";
+
+export type NivelCompeticion =
+  | "nacional"
+  | "autonomica"
+  | "provincial"
+  | "social"
+  | "open";
 
 export type EstadoCompeticion =
   | "borrador"
@@ -43,7 +54,7 @@ export interface Competition {
   codigoAcceso: string;
   nombre: string;
   edicion: string;
-  modalidad: string;
+  modalidad: ModalidadCompeticion;
   nivel: NivelCompeticion;
   comunidadAutonomaId: number | null;
   provinciaId: number | null;

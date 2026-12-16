@@ -1,4 +1,4 @@
-import { createCompetition, listComunidadesAutonomas, listProvincias } from "$lib/queries/competitions";
+import { createCompetition, getCompetitionBySlug, listComunidadesAutonomas, listProvincias } from "$lib/queries/competitions";
 import { createCompetitionSchema, generateSlug } from "$lib/validations-competition";
 import { fail, redirect } from "@sveltejs/kit";
 
@@ -36,8 +36,9 @@ export const actions = {
     const estado = String(form.get("estado") ?? "borrador");
     const totalMangas = Number(form.get("totalMangas") ?? 4);
     const minimaLongitud = Number(form.get("minimaLongitud") ?? 19);
-    const modalidad = String(form.get("modalidad") ?? "").trim() || "lance_mosca_duos";
-    const slug = String(form.get("slug") ?? "").trim() || generateSlug(nombre, edicion);
+    const modalidad = String(form.get("modalidad") ?? "salmonidos_mosca");
+    // El slug no se elige: siempre es nombre-edición.
+    const slug = generateSlug(nombre, edicion);
     const descripcion = String(form.get("descripcion") ?? "").trim();
     const rios = String(form.get("rios") ?? "")
       .split(",")
@@ -83,6 +84,12 @@ export const actions = {
     if (!parsed.success) {
       return fail(400, {
         error: parsed.error.issues[0]?.message ?? "Datos inválidos",
+      });
+    }
+
+    if (await getCompetitionBySlug(parsed.data.slug)) {
+      return fail(400, {
+        error: "Ya existe una competición con ese nombre y edición. Cambia la edición o el nombre.",
       });
     }
 

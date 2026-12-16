@@ -43,6 +43,13 @@
       "when": 1713657600005,
       "tag": "0006_roles_y_credenciales",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1713657600007,
+      "tag": "0007_niveles_y_modalidades",
+      "breakpoints": true
     }
   ]
 }

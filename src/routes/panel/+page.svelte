@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { estadoLabel, nivelLabel } from "$lib/public-competitions";
   import { formatDate } from "$lib/utils";
   import type { PageData } from "./$types";
 
@@ -74,7 +75,7 @@
                     <td class="px-4 py-2">
                       <a href={`/panel/competiciones/${c.id}`} class="hover:underline">{c.nombre}</a>
                     </td>
-                    <td class="px-4 py-2">{c.estado}</td>
+                    <td class="px-4 py-2">{estadoLabel[c.estado]}</td>
                     <td class="px-4 py-2">{c.fechaInicio}</td>
                   </tr>
                 {/each}

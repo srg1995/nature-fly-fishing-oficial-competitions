@@ -15,11 +15,14 @@ import {
 import { sql } from "drizzle-orm";
 import { comunidadesAutonomas, provincias } from "./geography";
 import { users } from "./users";
+import type { ModalidadCompeticion } from "@/types";
 
 export const nivelCompeticionEnum = pgEnum("nivel_competicion", [
   "nacional",
   "autonomica",
   "provincial",
+  "social",
+  "open",
 ]);
 
 export const estadoCompeticionEnum = pgEnum("estado_competicion", [
@@ -41,8 +44,9 @@ export const competitions = pgTable(
     nombre: varchar("nombre", { length: 255 }).notNull(),
     edicion: varchar("edicion", { length: 50 }).notNull().default(""),
     modalidad: varchar("modalidad", { length: 50 })
+      .$type<ModalidadCompeticion>()
       .notNull()
-      .default("lance_mosca_duos"),
+      .default("salmonidos_mosca"),
     nivel: nivelCompeticionEnum("nivel").notNull(),
     comunidadAutonomaId: integer("comunidad_autonoma_id").references(
       () => comunidadesAutonomas.id,
@@ -96,10 +100,14 @@ export const competitions = pgTable(
     nivelTerritorioCheck: check(
       "competitions_nivel_territorio_check",
       sql`(
-        (${table.nivel} = 'nacional' AND ${table.comunidadAutonomaId} IS NULL AND ${table.provinciaId} IS NULL)
-        OR (${table.nivel} = 'autonomica' AND ${table.comunidadAutonomaId} IS NOT NULL AND ${table.provinciaId} IS NULL)
-        OR (${table.nivel} = 'provincial' AND ${table.comunidadAutonomaId} IS NOT NULL AND ${table.provinciaId} IS NOT NULL)
+        (${table.nivel}::text IN ('nacional', 'social', 'open') AND ${table.comunidadAutonomaId} IS NULL AND ${table.provinciaId} IS NULL)
+        OR (${table.nivel}::text = 'autonomica' AND ${table.comunidadAutonomaId} IS NOT NULL AND ${table.provinciaId} IS NULL)
+        OR (${table.nivel}::text = 'provincial' AND ${table.comunidadAutonomaId} IS NOT NULL AND ${table.provinciaId} IS NOT NULL)
       )`
+    ),
+    modalidadCheck: check(
+      "competitions_modalidad_check",
+      sql`${table.modalidad} IN ('salmonidos_mosca', 'salmonidos_lance', 'salmonidos_mosca_duos', 'salmonidos_lance_duos')`
     ),
     fechasCheck: check(
       "competitions_fechas_check",

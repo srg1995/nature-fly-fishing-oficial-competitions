@@ -1,7 +1,12 @@
 <script lang="ts">
   import Alert from "$lib/components/ui/Alert.svelte";
-  import { generateSlug } from "$lib/validations-competition";
-  import type { NivelCompeticion } from "@/types";
+  import {
+    MODALIDADES_COMPETICION,
+    generateSlug,
+    modalidadLabel,
+    territorioDeNivel,
+  } from "$lib/validations-competition";
+  import type { ModalidadCompeticion, NivelCompeticion } from "@/types";
   import type { ActionData, PageData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -20,6 +25,8 @@
     { key: "nacional", title: "Nacional", desc: "Ámbito en todo el territorio nacional." },
     { key: "autonomica", title: "Autonómica", desc: "Restringida a una comunidad autónoma." },
     { key: "provincial", title: "Provincial", desc: "Restringida a una provincia concreta." },
+    { key: "social", title: "Social", desc: "Competición interna de un club o sociedad." },
+    { key: "open", title: "Open", desc: "Abierta a cualquier participante, sin territorio." },
   ];
 
   let nivel = $state<NivelCompeticion | null>(null);
@@ -27,9 +34,9 @@
   let provinciaId = $state<number | null>(null);
   let nombre = $state("");
   let edicion = $state("");
-  let modalidad = $state("lance_mosca_duos");
-  let slug = $state("");
-  let slugManual = $state(false);
+  // El slug no se escribe: siempre es nombre-edición.
+  const slug = $derived(generateSlug(nombre, edicion));
+  let modalidad = $state<ModalidadCompeticion>("salmonidos_mosca");
   let fechaInicio = $state("");
   let fechaFin = $state("");
   let lugar = $state("");
@@ -43,7 +50,7 @@
   let stepIdx = $state(0);
 
   const steps = $derived<StepKey[]>(
-    nivel === "nacional"
+    !nivel || territorioDeNivel(nivel) === "ninguno"
       ? ["nivel", "detalles", "organizador", "resumen"]
       : ["nivel", "territorio", "detalles", "organizador", "resumen"]
   );
@@ -75,10 +82,6 @@
     }
   });
 
-  function onNameOrEdition() {
-    if (!slugManual) slug = generateSlug(nombre, edicion);
-  }
-
   function selectNivel(value: NivelCompeticion) {
     nivel = value;
     comunidadAutonomaId = null;
@@ -96,7 +99,7 @@
     ["Nombre", nombre || "—"],
     ["Edición", edicion || "—"],
     ["Slug", slug || "—"],
-    ["Modalidad", modalidad],
+    ["Modalidad", modalidadLabel[modalidad]],
     ["Fechas", `${fechaInicio} → ${fechaFin}`],
     ["Lugar", lugar || "—"],
     ["Organizador", organizador || "—"],
@@ -217,16 +220,16 @@
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="space-y-1.5">
               <label for="nombre" class="text-sm font-medium">Nombre</label>
-              <input id="nombre" class={input} bind:value={nombre} oninput={onNameOrEdition} placeholder="Ej: Campeonato Nacional Salmónidos" />
+              <input id="nombre" class={input} bind:value={nombre} placeholder="Ej: Campeonato Nacional Salmónidos" />
             </div>
             <div class="space-y-1.5">
               <label for="edicion" class="text-sm font-medium">Edición</label>
-              <input id="edicion" class={input} bind:value={edicion} oninput={onNameOrEdition} placeholder="Ej: VI 2025" />
+              <input id="edicion" class={input} bind:value={edicion} placeholder="Ej: VI 2025" />
             </div>
             <div class="space-y-1.5 md:col-span-2">
-              <label for="slug" class="text-sm font-medium">Slug</label>
-              <input id="slug" class={input} bind:value={slug} oninput={() => (slugManual = true)} />
-              <p class="text-xs text-muted-foreground">URL pública: /competiciones/{slug || "..."}</p>
+              <span class="text-sm font-medium">Dirección pública</span>
+              <p class="text-sm font-mono break-all">/competiciones/{slug}</p>
+              <p class="text-xs text-muted-foreground">Se genera sola con el nombre y la edición.</p>
             </div>
             <div class="space-y-1.5">
               <label for="fi" class="text-sm font-medium">Fecha de inicio</label>
@@ -242,7 +245,11 @@
             </div>
             <div class="space-y-1.5">
               <label for="modalidad" class="text-sm font-medium">Modalidad</label>
-              <input id="modalidad" class={input} bind:value={modalidad} />
+              <select id="modalidad" class={input} bind:value={modalidad}>
+                {#each MODALIDADES_COMPETICION as m}
+                  <option value={m}>{modalidadLabel[m]}</option>
+                {/each}
+              </select>
             </div>
             <div class="space-y-1.5">
               <label for="mangas" class="text-sm font-medium">Total de mangas</label>
@@ -299,7 +306,6 @@
       <input type="hidden" name="nombre" value={nombre} />
       <input type="hidden" name="edicion" value={edicion} />
       <input type="hidden" name="modalidad" value={modalidad} />
-      <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="fechaInicio" value={fechaInicio} />
       <input type="hidden" name="fechaFin" value={fechaFin} />
       <input type="hidden" name="lugar" value={lugar} />
