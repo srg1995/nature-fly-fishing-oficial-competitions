@@ -1,11 +1,19 @@
 <script lang="ts">
-  let email = "";
-  let password = "";
-  let error: string | null = null;
-  let loading = false;
+  import { onMount } from "svelte";
+  import { leerCredencialesDeHash } from "$lib/credenciales";
 
-  async function onSubmit(event: SubmitEvent) {
-    event.preventDefault();
+  let usuario = $state("");
+  let password = $state("");
+  let error = $state<string | null>(null);
+  let loading = $state(false);
+
+  /** Solo se permite volver a rutas internas tras el login. */
+  function destinoSeguro(destino: string | null, porDefecto: string): string {
+    if (destino && destino.startsWith("/") && !destino.startsWith("//")) return destino;
+    return porDefecto;
+  }
+
+  async function entrar() {
     error = null;
     loading = true;
 
@@ -13,48 +21,69 @@
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ usuario, password }),
       });
 
+      const body = (await res.json()) as { error?: string; data?: { redirect?: string } };
       if (!res.ok) {
-        const body = (await res.json()) as { error?: string };
-        error = body.error ?? "Credenciales incorrectas";
+        error = body.error ?? "Usuario o contraseña incorrectos";
         loading = false;
         return;
       }
 
-      window.location.href = "/panel";
+      const porDefecto = body.data?.redirect ?? "/panel";
+      const next = new URLSearchParams(window.location.search).get("next");
+      // El pescador siempre va a su página; el staff puede volver a donde iba.
+      window.location.href = porDefecto === "/pescador" ? porDefecto : destinoSeguro(next, porDefecto);
     } catch {
       error = "Error de conexión. Inténtalo de nuevo.";
       loading = false;
     }
   }
+
+  function onSubmit(event: SubmitEvent) {
+    event.preventDefault();
+    void entrar();
+  }
+
+  onMount(() => {
+    // El QR de la hoja del pescador trae usuario y contraseña tras el '#'.
+    const credenciales = leerCredencialesDeHash(window.location.hash);
+    if (credenciales) {
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+      usuario = credenciales.usuario;
+      password = credenciales.password;
+      void entrar();
+    }
+  });
 </script>
 
 <div class="min-h-screen bg-gradient-to-br from-river-900 via-river-800 to-forest-900 flex items-center justify-center p-4">
   <div class="w-full max-w-md space-y-6">
     <div class="text-center text-white">
-      <h1 class="text-2xl font-bold">VI Campeonato Nacional</h1>
-      <p class="text-river-200 mt-1 text-sm">Salmónidos Lance Mosca Dúos</p>
+      <h1 class="text-2xl font-bold">Nature Fly Fishing</h1>
+      <p class="text-river-200 mt-1 text-sm">Competiciones de pesca a mosca</p>
     </div>
 
     <div class="rounded-xl border border-white/20 bg-white p-6 shadow-2xl space-y-4">
       <div>
         <h2 class="text-xl font-semibold">Iniciar sesión</h2>
         <p class="text-sm text-muted-foreground">
-          Accede con tus credenciales de juez u organizador
+          Pescadores: usa el usuario y la contraseña de tu hoja. Organización: tu email.
         </p>
       </div>
 
-      <form class="space-y-4" on:submit={onSubmit}>
+      <form class="space-y-4" onsubmit={onSubmit}>
         <div class="space-y-1.5">
-          <label for="email" class="text-sm font-medium">Email</label>
+          <label for="usuario" class="text-sm font-medium">Usuario o email</label>
           <input
-            id="email"
-            type="email"
-            bind:value={email}
+            id="usuario"
+            type="text"
+            bind:value={usuario}
             class="h-11 w-full rounded-md border border-input px-3"
-            autocomplete="email"
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
             required
           />
         </div>
@@ -67,6 +96,7 @@
             bind:value={password}
             class="h-11 w-full rounded-md border border-input px-3"
             autocomplete="current-password"
+            autocapitalize="none"
             minlength="6"
             required
           />

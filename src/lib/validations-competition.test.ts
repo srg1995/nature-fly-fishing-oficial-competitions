@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  MODALIDADES_COMPETICION,
+  NIVELES_COMPETICION,
   createCompetitionSchema,
+  esModalidadCompeticion,
+  esModalidadDuos,
+  esNivelCompeticion,
+  modalidadLabel,
   generateSlug,
+  territorioDeNivel,
   updateCompetitionSchema,
 } from "./validations-competition";
 
@@ -17,6 +24,17 @@ describe("createCompetitionSchema", () => {
     const r = createCompetitionSchema.parse({ ...base, nivel: "nacional" });
     expect(r.totalMangas).toBe(4);
     expect(r.estado).toBe("borrador");
+  });
+
+  it("acepta social y open sin territorio y los rechaza con territorio", () => {
+    for (const nivel of ["social", "open"]) {
+      const r = createCompetitionSchema.parse({ ...base, nivel });
+      expect(r.comunidadAutonomaId).toBeNull();
+      expect(r.provinciaId).toBeNull();
+      expect(
+        createCompetitionSchema.safeParse({ ...base, nivel, comunidadAutonomaId: 1 }).success
+      ).toBe(false);
+    }
   });
 
   it("exige comunidad en autonómica y provincia en provincial", () => {
@@ -67,7 +85,54 @@ describe("generateSlug", () => {
     );
   });
 
-  it("devuelve un valor por defecto si queda vacío", () => {
-    expect(generateSlug("¡¡¡")).toBe("competicion");
+  it("queda vacío si no hay nombre ni edición útiles", () => {
+    expect(generateSlug("")).toBe("");
+    expect(generateSlug("¡¡¡")).toBe("");
+  });
+});
+
+describe("niveles de competición", () => {
+  it("lista los cinco niveles en orden", () => {
+    expect(NIVELES_COMPETICION).toEqual(["nacional", "autonomica", "provincial", "social", "open"]);
+  });
+
+  it("reconoce solo los niveles válidos", () => {
+    expect(esNivelCompeticion("social")).toBe(true);
+    expect(esNivelCompeticion("open")).toBe(true);
+    expect(esNivelCompeticion("local")).toBe(false);
+  });
+
+  it("indica el territorio que exige cada nivel", () => {
+    expect(territorioDeNivel("nacional")).toBe("ninguno");
+    expect(territorioDeNivel("social")).toBe("ninguno");
+    expect(territorioDeNivel("open")).toBe("ninguno");
+    expect(territorioDeNivel("autonomica")).toBe("comunidad");
+    expect(territorioDeNivel("provincial")).toBe("provincia");
+  });
+});
+
+describe("modalidades de competición", () => {
+  it("tiene las cuatro modalidades con su nombre", () => {
+    expect(MODALIDADES_COMPETICION.map((m) => modalidadLabel[m])).toEqual([
+      "Salmónidos mosca",
+      "Salmónidos lance",
+      "Salmónidos mosca dúos",
+      "Salmónidos lance dúos",
+    ]);
+  });
+
+  it("solo acepta esas modalidades", () => {
+    expect(esModalidadCompeticion("salmonidos_lance")).toBe(true);
+    expect(esModalidadCompeticion("lance_mosca_duos")).toBe(false);
+    expect(createCompetitionSchema.parse({ ...base, nivel: "nacional" }).modalidad).toBe("salmonidos_mosca");
+    expect(
+      createCompetitionSchema.safeParse({ ...base, nivel: "nacional", modalidad: "carpfishing" }).success
+    ).toBe(false);
+  });
+
+  it("distingue las de dúos", () => {
+    expect(esModalidadDuos("salmonidos_mosca_duos")).toBe(true);
+    expect(esModalidadDuos("salmonidos_lance_duos")).toBe(true);
+    expect(esModalidadDuos("salmonidos_mosca")).toBe(false);
   });
 });

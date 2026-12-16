@@ -1,5 +1,13 @@
 // ─── Roles ────────────────────────────────────────────────────────────────────
+/**
+ * Roles de las cuentas de `users`. En uso: super_admin y admin.
+ * 'organizador' y 'juez' quedan por compatibilidad (la migración 0006 los
+ * convierte en admin).
+ */
 export type UserRole = "super_admin" | "admin" | "organizador" | "juez";
+
+/** Rol de una sesión: los de `users` más el pescador de una competición. */
+export type SessionRole = UserRole | "pescador";
 
 // ─── Geography ────────────────────────────────────────────────────────────────
 export interface ComunidadAutonoma {
@@ -20,7 +28,18 @@ export interface Provincia {
 }
 
 // ─── Competitions ─────────────────────────────────────────────────────────────
-export type NivelCompeticion = "nacional" | "autonomica" | "provincial";
+export type ModalidadCompeticion =
+  | "salmonidos_mosca"
+  | "salmonidos_lance"
+  | "salmonidos_mosca_duos"
+  | "salmonidos_lance_duos";
+
+export type NivelCompeticion =
+  | "nacional"
+  | "autonomica"
+  | "provincial"
+  | "social"
+  | "open";
 
 export type EstadoCompeticion =
   | "borrador"
@@ -32,9 +51,10 @@ export type EstadoCompeticion =
 export interface Competition {
   id: string;
   slug: string;
+  codigoAcceso: string;
   nombre: string;
   edicion: string;
-  modalidad: string;
+  modalidad: ModalidadCompeticion;
   nivel: NivelCompeticion;
   comunidadAutonomaId: number | null;
   provinciaId: number | null;
@@ -45,6 +65,10 @@ export interface Competition {
   organizador: string;
   organizadorUserId: string | null;
   totalMangas: number;
+  /** Mangas publicadas a los pescadores (de la 1 a esta). */
+  mangasVisibles: number;
+  /** Mangas con las plicas cerradas (de la 1 a esta). */
+  mangasCerradas: number;
   minimaLongitud: number;
   rios: string[];
   tramos: string[];
@@ -55,10 +79,13 @@ export interface Competition {
 
 export type CreateCompetitionInput = Omit<
   Competition,
-  "id" | "createdAt" | "updatedAt"
->;
+  "id" | "codigoAcceso" | "createdAt" | "updatedAt" | "mangasVisibles" | "mangasCerradas"
+> & {
+  /** Si no se indica, se genera uno al azar. */
+  codigoAcceso?: string;
+};
 export type UpdateCompetitionInput = Partial<
-  Omit<Competition, "id" | "slug" | "createdAt" | "updatedAt">
+  Omit<Competition, "id" | "slug" | "createdAt" | "updatedAt" | "mangasVisibles" | "mangasCerradas">
 >;
 
 // ─── User ─────────────────────────────────────────────────────────────────────
@@ -78,6 +105,23 @@ export interface UserWithPassword extends User {
 export interface Participante {
   id: string;
   nombre: string;
+  /** Datos de alta (opcionales en participantes antiguos). */
+  apellidos?: string;
+  dni?: string | null;
+  numeroLicencia?: string;
+  numeroFederativa?: string;
+  fechaNacimiento?: string | null;
+  provinciaId?: number | null;
+  /** Nombres de la provincia y su comunidad autónoma (solo lectura). */
+  provincia?: string | null;
+  comunidadAutonoma?: string | null;
+  /** Usuario de acceso del pescador (nombre y 4 cifras), si ya lo tiene. */
+  usuario?: string | null;
+  /** Lote del sorteo, si ya se le ha asignado. */
+  loteId?: string | null;
+  /** Su contraseña, visible para el admin. */
+  password?: string | null;
+  /** Nº de inscripción: lo asigna la app. */
   plica: string;
   club: string;
   turno: "A" | "B";

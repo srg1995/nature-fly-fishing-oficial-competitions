@@ -36,6 +36,76 @@
       "when": 1713657600004,
       "tag": "0005_catch_records_client_uid",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1713657600005,
+      "tag": "0006_roles_y_credenciales",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1713657600007,
+      "tag": "0007_niveles_y_modalidades",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1713657600008,
+      "tag": "0008_datos_participantes",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1713657600009,
+      "tag": "0009_provincia_participantes",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1713657600010,
+      "tag": "0010_password_visible",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1713657600011,
+      "tag": "0011_lotes",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1713657600012,
+      "tag": "0012_lote_unico",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1713657600013,
+      "tag": "0013_publicacion_mangas",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1713657600014,
+      "tag": "0014_plica_aceptaciones",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1713657600015,
+      "tag": "0015_plica_finalizaciones",
+      "breakpoints": true
     }
   ]
 }

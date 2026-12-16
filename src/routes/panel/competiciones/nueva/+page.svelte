@@ -1,7 +1,13 @@
 <script lang="ts">
+  import { enhance } from "$app/forms";
   import Alert from "$lib/components/ui/Alert.svelte";
-  import { generateSlug } from "$lib/validations-competition";
-  import type { NivelCompeticion } from "@/types";
+  import {
+    MODALIDADES_COMPETICION,
+    generateSlug,
+    modalidadLabel,
+    territorioDeNivel,
+  } from "$lib/validations-competition";
+  import type { ModalidadCompeticion, NivelCompeticion } from "@/types";
   import type { ActionData, PageData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -12,7 +18,7 @@
     nivel: "Nivel",
     territorio: "Territorio",
     detalles: "Detalles",
-    organizador: "Organizador",
+    organizador: "Organización",
     resumen: "Resumen",
   };
 
@@ -20,16 +26,21 @@
     { key: "nacional", title: "Nacional", desc: "Ámbito en todo el territorio nacional." },
     { key: "autonomica", title: "Autonómica", desc: "Restringida a una comunidad autónoma." },
     { key: "provincial", title: "Provincial", desc: "Restringida a una provincia concreta." },
+    { key: "social", title: "Social", desc: "Competición interna de un club o sociedad." },
+    { key: "open", title: "Open", desc: "Abierta a cualquier participante, sin territorio." },
   ];
 
   let nivel = $state<NivelCompeticion | null>(null);
   let comunidadAutonomaId = $state<number | null>(null);
   let provinciaId = $state<number | null>(null);
   let nombre = $state("");
-  let edicion = $state("");
-  let modalidad = $state("lance_mosca_duos");
-  let slug = $state("");
-  let slugManual = $state(false);
+  // Edición: el año actual y los 5 siguientes; por defecto, el actual.
+  const anioActual = new Date().getFullYear();
+  const aniosEdicion = Array.from({ length: 6 }, (_, i) => String(anioActual + i));
+  let edicion = $state(String(anioActual));
+  // El slug no se escribe: siempre es nombre-edición.
+  const slug = $derived(generateSlug(nombre, edicion));
+  let modalidad = $state<ModalidadCompeticion>("salmonidos_mosca");
   let fechaInicio = $state("");
   let fechaFin = $state("");
   let lugar = $state("");
@@ -42,8 +53,17 @@
   let estado = $state("borrador");
   let stepIdx = $state(0);
 
+  // Admins que gestionarán la competición (el superadmin ya la ve siempre).
+  let adminIds = $state<string[]>([]);
+  let dialogoAdmin = $state<HTMLDialogElement | null>(null);
+  const adminsElegidos = $derived(data.admins.filter((a) => adminIds.includes(a.id)));
+
+  function esAdminCreado(valor: unknown): valor is { id: string } {
+    return typeof valor === "object" && valor !== null && typeof (valor as { id?: unknown }).id === "string";
+  }
+
   const steps = $derived<StepKey[]>(
-    nivel === "nacional"
+    !nivel || territorioDeNivel(nivel) === "ninguno"
       ? ["nivel", "detalles", "organizador", "resumen"]
       : ["nivel", "territorio", "detalles", "organizador", "resumen"]
   );
@@ -75,10 +95,6 @@
     }
   });
 
-  function onNameOrEdition() {
-    if (!slugManual) slug = generateSlug(nombre, edicion);
-  }
-
   function selectNivel(value: NivelCompeticion) {
     nivel = value;
     comunidadAutonomaId = null;
@@ -96,10 +112,11 @@
     ["Nombre", nombre || "—"],
     ["Edición", edicion || "—"],
     ["Slug", slug || "—"],
-    ["Modalidad", modalidad],
+    ["Modalidad", modalidadLabel[modalidad]],
     ["Fechas", `${fechaInicio} → ${fechaFin}`],
     ["Lugar", lugar || "—"],
     ["Organizador", organizador || "—"],
+    ["Admins", adminsElegidos.map((a) => a.nombre).join(", ") || "Ninguno (solo el superadmin)"],
     ["Total mangas", String(totalMangas)],
     ["Longitud mínima", `${minimaLongitud} cm`],
     ["Ríos", rios || "—"],
@@ -136,13 +153,19 @@
       {/each}
     </ol>
 
-    {#if form?.error}
+    {#if form && "error" in form && form.error}
       <Alert message={form.error} />
     {/if}
 
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <!-- use:enhance: si el servidor rechaza los datos, el asistente no pierde lo escrito. -->
     <form
       method="POST"
+      action="?/crear"
+      use:enhance={() =>
+        async ({ update }) => {
+          await update({ reset: false });
+        }}
       class="space-y-6"
       onkeydown={(e) => {
         if (e.key === "Enter" && stepIdx < steps.length - 1 && !(e.target instanceof HTMLTextAreaElement)) {
@@ -217,16 +240,22 @@
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="space-y-1.5">
               <label for="nombre" class="text-sm font-medium">Nombre</label>
-              <input id="nombre" class={input} bind:value={nombre} oninput={onNameOrEdition} placeholder="Ej: Campeonato Nacional Salmónidos" />
+              <input id="nombre" class={input} bind:value={nombre} placeholder="Ej: Campeonato Nacional Salmónidos" />
             </div>
             <div class="space-y-1.5">
               <label for="edicion" class="text-sm font-medium">Edición</label>
-              <input id="edicion" class={input} bind:value={edicion} oninput={onNameOrEdition} placeholder="Ej: VI 2025" />
+              <select id="edicion" class={input} bind:value={edicion}>
+                {#each aniosEdicion as anio}
+                  <option value={anio}>{anio}</option>
+                {/each}
+              </select>
             </div>
             <div class="space-y-1.5 md:col-span-2">
               <label for="slug" class="text-sm font-medium">Slug</label>
-              <input id="slug" class={input} bind:value={slug} oninput={() => (slugManual = true)} />
-              <p class="text-xs text-muted-foreground">URL pública: /competiciones/{slug || "..."}</p>
+              <input id="slug" class="{input} bg-muted cursor-not-allowed" value={slug} disabled />
+              <p class="text-xs text-muted-foreground">
+                Se genera solo con el nombre y la edición. URL pública: /competiciones/{slug}
+              </p>
             </div>
             <div class="space-y-1.5">
               <label for="fi" class="text-sm font-medium">Fecha de inicio</label>
@@ -242,7 +271,11 @@
             </div>
             <div class="space-y-1.5">
               <label for="modalidad" class="text-sm font-medium">Modalidad</label>
-              <input id="modalidad" class={input} bind:value={modalidad} />
+              <select id="modalidad" class={input} bind:value={modalidad}>
+                {#each MODALIDADES_COMPETICION as m}
+                  <option value={m}>{modalidadLabel[m]}</option>
+                {/each}
+              </select>
             </div>
             <div class="space-y-1.5">
               <label for="mangas" class="text-sm font-medium">Total de mangas</label>
@@ -250,7 +283,7 @@
             </div>
             <div class="space-y-1.5">
               <label for="minlong" class="text-sm font-medium">Longitud mínima (cm)</label>
-              <input id="minlong" type="number" min="1" max="100" step="0.1" class={input} bind:value={minimaLongitud} />
+              <input id="minlong" type="number" min="1" max="100" step="1" class={input} bind:value={minimaLongitud} />
             </div>
             <div class="space-y-1.5 md:col-span-2">
               <label for="rios" class="text-sm font-medium">Ríos (separados por coma)</label>
@@ -278,6 +311,41 @@
               <option value="publicada">Publicada</option>
             </select>
           </div>
+          <fieldset class="space-y-2">
+            <legend class="text-sm font-medium">Admins de la competición</legend>
+            <p class="text-xs text-muted-foreground">
+              Podrán gestionarla (participantes, accesos…). Puedes elegir varios o ninguno y cambiarlo después en la
+              pestaña Administración.
+            </p>
+            {#if data.admins.length === 0}
+              <p class="text-sm text-muted-foreground">Todavía no hay admins. Crea uno con el botón de abajo.</p>
+            {:else}
+              <ul class="divide-y rounded-xl border max-h-64 overflow-y-auto">
+                {#each data.admins as admin (admin.id)}
+                  <li class="flex items-center gap-3 px-4 py-2.5">
+                    <input
+                      id="admin-{admin.id}"
+                      type="checkbox"
+                      value={admin.id}
+                      bind:group={adminIds}
+                      class="h-4 w-4"
+                    />
+                    <label for="admin-{admin.id}" class="text-sm">
+                      <span class="font-medium">{admin.nombre}</span>
+                      <span class="text-muted-foreground">· {admin.email}</span>
+                    </label>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+            <button
+              type="button"
+              onclick={() => dialogoAdmin?.showModal()}
+              class="rounded-md border border-input px-3 py-2 text-sm hover:bg-muted"
+            >
+              + Crear admin nuevo
+            </button>
+          </fieldset>
         {:else}
           <h2 class="text-xl font-bold">Resumen</h2>
           <p class="text-sm text-muted-foreground">Revisa los datos antes de crear la competición.</p>
@@ -299,7 +367,6 @@
       <input type="hidden" name="nombre" value={nombre} />
       <input type="hidden" name="edicion" value={edicion} />
       <input type="hidden" name="modalidad" value={modalidad} />
-      <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="fechaInicio" value={fechaInicio} />
       <input type="hidden" name="fechaFin" value={fechaFin} />
       <input type="hidden" name="lugar" value={lugar} />
@@ -310,6 +377,9 @@
       <input type="hidden" name="tramos" value={tramos} />
       <input type="hidden" name="descripcion" value={descripcion} />
       <input type="hidden" name="estado" value={estado} />
+      {#each adminIds as id (id)}
+        <input type="hidden" name="adminIds" value={id} />
+      {/each}
 
       <div class="flex justify-between">
         <button
@@ -336,5 +406,56 @@
         {/if}
       </div>
     </form>
+
+    <!-- Popup para crear un admin sin salir del asistente: queda creado y seleccionado. -->
+    <dialog
+      bind:this={dialogoAdmin}
+      aria-labelledby="titulo-nuevo-admin"
+      class="w-full max-w-md rounded-xl border bg-card p-0 backdrop:bg-black/40"
+    >
+      <form
+        method="POST"
+        action="?/crearAdmin"
+        class="space-y-4 p-6"
+        use:enhance={() =>
+          async ({ result, update }) => {
+            if (result.type === "success" && esAdminCreado(result.data?.adminCreado)) {
+              adminIds = [...adminIds, result.data.adminCreado.id];
+              dialogoAdmin?.close();
+            }
+            await update();
+          }}
+      >
+        <h2 id="titulo-nuevo-admin" class="text-lg font-bold">Nuevo admin</h2>
+        <p class="text-xs text-muted-foreground">Se crea en la plataforma y queda asignado a esta competición.</p>
+        {#if form && "errorAdmin" in form && form.errorAdmin}
+          <Alert message={form.errorAdmin} />
+        {/if}
+        <div class="space-y-1.5">
+          <label for="admin-nombre" class="text-sm font-medium">Nombre</label>
+          <input id="admin-nombre" name="nombre" class={input} required minlength="2" />
+        </div>
+        <div class="space-y-1.5">
+          <label for="admin-email" class="text-sm font-medium">Email</label>
+          <input id="admin-email" name="email" type="email" class={input} required />
+        </div>
+        <div class="space-y-1.5">
+          <label for="admin-password" class="text-sm font-medium">Contraseña inicial</label>
+          <input id="admin-password" name="password" type="text" class={input} required minlength="6" autocomplete="off" />
+        </div>
+        <div class="flex justify-end gap-2">
+          <button
+            type="button"
+            onclick={() => dialogoAdmin?.close()}
+            class="rounded-md border border-input px-4 py-2 text-sm hover:bg-muted"
+          >
+            Cancelar
+          </button>
+          <button class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
+            Crear y asignar
+          </button>
+        </div>
+      </form>
+    </dialog>
   </div>
 </div>

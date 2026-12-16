@@ -4,7 +4,7 @@
  * Una plica es la hoja de control de un pescador en una manga: se identifica
  * por el número de plica del participante y recoge todas las medidas (cm) de
  * sus capturas. En vez de meter las capturas de una en una, se escriben todas
- * seguidas ("23,5 31 18") y se guardan de golpe.
+ * seguidas ("23 31 18") y se guardan de golpe.
  */
 import { calcularPuntos, esTallaMinima } from "./puntuacion";
 
@@ -20,8 +20,7 @@ export interface MedidasParseadas {
  * Convierte el texto de una plica en una lista de medidas en cm.
  *
  * - Separadores: espacios, saltos de línea, punto y coma, "/", "+" y "|".
- * - Decimales con coma o con punto: "23,5" y "23.5" son 23,5 cm.
- * - Se redondea a un decimal.
+ * - Las medidas son en centímetros enteros: "23,5" no es válida.
  */
 export function parsearMedidas(texto: string): MedidasParseadas {
   const medidas: number[] = [];
@@ -33,12 +32,15 @@ export function parsearMedidas(texto: string): MedidasParseadas {
     .filter((t) => t.length > 0);
 
   for (const token of tokens) {
-    const normalizado = token.replace(",", ".");
-    if (!/^\d+(\.\d+)?$/.test(normalizado)) {
+    if (/^\d+[.,]\d+$/.test(token)) {
+      errores.push(`"${token}": las medidas son en centímetros enteros`);
+      continue;
+    }
+    if (!/^\d+$/.test(token)) {
       errores.push(`"${token}" no es una medida válida`);
       continue;
     }
-    const valor = Math.round(Number(normalizado) * 10) / 10;
+    const valor = Number(token);
     if (valor <= 0 || valor > LONGITUD_MAXIMA_CM) {
       errores.push(`${token} cm está fuera de rango (1-${LONGITUD_MAXIMA_CM})`);
       continue;

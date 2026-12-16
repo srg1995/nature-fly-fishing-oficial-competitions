@@ -190,27 +190,86 @@ export function getExcelFilename(): string {
 
 export interface ImportedParticipanteRow {
   nombre: string;
-  plica: string;
-  club: string;
-  tramo: string;
-  rio: string;
+  apellidos: string;
+  dni: string;
+  numeroLicencia: string;
+  numeroFederativa: string;
+  /** Tal cual viene de Excel (texto, número de serie o Date): se valida al dar de alta. */
+  fechaNacimiento: unknown;
+  /** Nombre de la provincia (opcional); se busca al dar de alta. */
+  provincia: string;
 }
 
+/** Cabecera sin tildes, mayúsculas, espacios ni símbolos: "Nº de licencia" → "ndelicencia". */
+function claveCabecera(cabecera: string): string {
+  return cabecera
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]/g, "");
+}
+
+const CABECERAS: Record<keyof ImportedParticipanteRow, string[]> = {
+  nombre: ["nombre"],
+  apellidos: ["apellidos", "apellido"],
+  dni: ["dni", "nie", "dninie", "documento"],
+  numeroLicencia: ["licencia", "nlicencia", "ndelicencia", "numerolicencia", "numerodelicencia"],
+  numeroFederativa: ["federativa", "nfederativa", "ndefederativa", "numerofederativa", "numerodefederativa"],
+  fechaNacimiento: ["nacimiento", "fechanacimiento", "fechadenacimiento"],
+  provincia: ["provincia"],
+};
+
+/**
+ * Lee la primera hoja del Excel de participantes. Columnas: Nombre,
+ * Apellidos, DNI, Nº de licencia, Nº de federativa, Fecha de nacimiento y
+ * Provincia (opcional), sin importar mayúsculas, tildes ni espacios.
+ */
 export function parseParticipantesFromExcel(buffer: ArrayBuffer): ImportedParticipanteRow[] {
-  const wb = XLSX.read(buffer, { type: "array" });
+  const wb = XLSX.read(buffer, { type: "array", cellDates: true });
   const ws = wb.Sheets[wb.SheetNames[0]];
   if (!ws) throw new Error("El archivo Excel no contiene hojas");
 
-  const rows = XLSX.utils.sheet_to_json<Record<string, string>>(ws, {
-    header: 0,
-    defval: "",
-  });
+  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: "" });
 
-  return rows.map((row) => ({
-    nombre: String(row["Nombre"] ?? row["nombre"] ?? "").trim(),
-    plica: String(row["Plica"] ?? row["plica"] ?? "").trim(),
-    club: String(row["Club"] ?? row["club"] ?? "").trim(),
-    tramo: String(row["Tramo"] ?? row["tramo"] ?? "").trim(),
-    rio: String(row["Río"] ?? row["Rio"] ?? row["rio"] ?? "").trim(),
-  }));
+  return rows.map((row) => {
+    const porClave = new Map(Object.entries(row).map(([k, v]) => [claveCabecera(k), v]));
+    const leer = (campo: keyof ImportedParticipanteRow): unknown =>
+      CABECERAS[campo].map((c) => porClave.get(c)).find((v) => v !== undefined && v !== "") ?? "";
+    const texto = (campo: keyof ImportedParticipanteRow) => String(leer(campo)).trim();
+    return {
+      nombre: texto("nombre"),
+      apellidos: texto("apellidos"),
+      dni: texto("dni"),
+      numeroLicencia: texto("numeroLicencia"),
+      numeroFederativa: texto("numeroFederativa"),
+      fechaNacimiento: leer("fechaNacimiento"),
+      provincia: texto("provincia"),
+    };
+  });
+}
+
+/**
+ * Plantilla para importar participantes: la hoja «Participantes» con las
+ * columnas que lee `parseParticipantesFromExcel`, vacía para rellenar, y una
+ * hoja de instrucciones con un ejemplo (el ejemplo no se importa).
+ */
+export function plantillaParticipantes(): Buffer {
+  const cabecera = ["Nombre", "Apellidos", "DNI", "Nº de licencia", "Nº de federativa", "Fecha de nacimiento", "Provincia"];
+  const ws = XLSX.utils.aoa_to_sheet([cabecera]);
+  ws["!cols"] = cabecera.map((c) => ({ wch: Math.max(14, c.length + 2) }));
+  const instrucciones = XLSX.utils.aoa_to_sheet([
+    ["Cómo rellenar la plantilla de participantes"],
+    ["Una fila por pescador en la hoja «Participantes»."],
+    ["Obligatorios: Nombre, Apellidos, DNI (o NIE) y Fecha de nacimiento (dd/mm/aaaa)."],
+    ["Opcionales: Nº de licencia, Nº de federativa y Provincia (la comunidad autónoma se pone sola)."],
+    ["Al importar, a cada pescador se le asignan su usuario y su contraseña."],
+    [],
+    ["Ejemplo:"],
+    cabecera,
+    ["Ana", "Pescadora Ruiz", "12345678Z", "LIC-001", "FED-001", "07/03/1985", "León"],
+  ]);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Participantes");
+  XLSX.utils.book_append_sheet(wb, instrucciones, "Instrucciones");
+  return XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
 }

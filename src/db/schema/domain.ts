@@ -11,9 +11,12 @@ import {
   jsonb,
   index,
   uniqueIndex,
+  date,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { competitions } from "./competitions";
+import { provincias } from "./geography";
+import { lotes } from "./lotes";
 import { users } from "./users";
 
 /**
@@ -32,10 +35,26 @@ export const participantes = pgTable(
       onDelete: "cascade",
     }),
     nombre: varchar("nombre", { length: 255 }).notNull(),
+    apellidos: varchar("apellidos", { length: 255 }).notNull().default(""),
+    dni: varchar("dni", { length: 20 }),
+    numeroLicencia: varchar("numero_licencia", { length: 50 }).notNull().default(""),
+    numeroFederativa: varchar("numero_federativa", { length: 50 }).notNull().default(""),
+    fechaNacimiento: date("fecha_nacimiento"),
+    /** Opcional; la comunidad autónoma se deduce de la provincia. */
+    /** Lote del sorteo (el mismo toda la competición). */
+    loteId: uuid("lote_id").references(() => lotes.id, { onDelete: "set null" }),
+    provinciaId: integer("provincia_id").references(() => provincias.id, {
+      onDelete: "set null",
+    }),
     plica: varchar("plica", { length: 50 }).notNull().default(""),
     club: varchar("club", { length: 255 }).notNull().default(""),
     tramo: varchar("tramo", { length: 100 }).notNull().default(""),
     rio: varchar("rio", { length: 100 }).notNull().default(""),
+    usuario: varchar("usuario", { length: 40 }),
+    passwordHash: varchar("password_hash", { length: 255 }),
+    /** La misma contraseña en texto plano, para que el admin la vea y la reimprima. */
+    passwordVisible: varchar("password_visible", { length: 50 }),
+    credencialesAt: timestamp("credenciales_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -44,6 +63,11 @@ export const participantes = pgTable(
       .notNull(),
   },
   (table) => ({
+    usuarioUnique: uniqueIndex("participantes_usuario_key").on(table.usuario),
+    dniPorCompeticion: uniqueIndex("participantes_competition_dni_key").on(
+      table.competitionId,
+      table.dni
+    ),
     competitionIdx: index("participantes_competition_id_idx").on(
       table.competitionId
     ),

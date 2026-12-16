@@ -4,6 +4,7 @@ import type { CatchRecord, MangaStats, PescadorStats } from "@/types";
 import {
   generarExcelResultados,
   getExcelFilename,
+  plantillaParticipantes,
   parseParticipantesFromExcel,
 } from "./excel";
 
@@ -15,22 +16,34 @@ function buffer(rows: Record<string, string>[]): ArrayBuffer {
 }
 
 describe("parseParticipantesFromExcel", () => {
-  it("lee columnas con cabeceras en mayúscula o minúscula y recorta espacios", () => {
-    const conMayusculas = parseParticipantesFromExcel(
-      buffer([{ Nombre: " Juan ", Plica: "7", Club: "Club A", Tramo: "T1", Río: "Esla" }])
+  it("lee las columnas sin importar mayúsculas, tildes ni espacios", () => {
+    const [fila] = parseParticipantesFromExcel(
+      buffer([
+        {
+          Nombre: " Juan ",
+          Apellidos: "Pérez Gil",
+          DNI: "12345678z",
+          "Nº de licencia": "LIC-1",
+          "Nº de federativa": "FED-9",
+          "Fecha de nacimiento": "07/03/1985",
+          Provincia: "León",
+        },
+      ])
     );
-    expect(conMayusculas[0]).toEqual({
+    expect(fila).toEqual({
       nombre: "Juan",
-      plica: "7",
-      club: "Club A",
-      tramo: "T1",
-      rio: "Esla",
+      apellidos: "Pérez Gil",
+      dni: "12345678z",
+      numeroLicencia: "LIC-1",
+      numeroFederativa: "FED-9",
+      fechaNacimiento: "07/03/1985",
+      provincia: "León",
     });
+  });
 
-    const conMinusculas = parseParticipantesFromExcel(
-      buffer([{ nombre: "Ana", rio: "Tera" }])
-    );
-    expect(conMinusculas[0]).toMatchObject({ nombre: "Ana", rio: "Tera", club: "" });
+  it("deja vacías las columnas que faltan", () => {
+    const [fila] = parseParticipantesFromExcel(buffer([{ nombre: "Ana", licencia: "L2" }]));
+    expect(fila).toMatchObject({ nombre: "Ana", apellidos: "", dni: "", numeroLicencia: "L2", fechaNacimiento: "" });
   });
 });
 
@@ -102,5 +115,16 @@ describe("generarExcelResultados", () => {
 
   it("no falla sin participantes", () => {
     expect(() => generarExcelResultados([], [], [])).not.toThrow();
+  });
+});
+
+describe("plantillaParticipantes", () => {
+  it("trae las columnas que lee la importación y ninguna fila que importar", () => {
+    const buffer = plantillaParticipantes();
+    const wb = XLSX.read(buffer, { type: "buffer" });
+    expect(wb.SheetNames).toEqual(["Participantes", "Instrucciones"]);
+    const cabecera = XLSX.utils.sheet_to_json<string[]>(wb.Sheets.Participantes, { header: 1 })[0];
+    expect(cabecera).toEqual(["Nombre", "Apellidos", "DNI", "Nº de licencia", "Nº de federativa", "Fecha de nacimiento", "Provincia"]);
+    expect(parseParticipantesFromExcel(new Uint8Array(buffer).buffer)).toEqual([]);
   });
 });

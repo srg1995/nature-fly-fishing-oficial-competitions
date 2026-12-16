@@ -1,4 +1,10 @@
 import { z } from "zod";
+import {
+  esDocumentoValido,
+  esFechaNacimientoValida,
+  normalizarDocumento,
+  normalizarFechaNacimiento,
+} from "./participante";
 
 export const createParticipanteSchema = z.object({
   nombre: z.string().min(2, "El nombre debe tener al menos 2 caracteres").max(100),
@@ -8,6 +14,27 @@ export const createParticipanteSchema = z.object({
   tramo: z.string().max(100).default(""),
   rio: z.string().max(100).default(""),
 });
+
+/** Alta de un participante desde el panel o desde Excel. */
+export const altaParticipanteSchema = z.object({
+  nombre: z.string().trim().min(2, "El nombre debe tener al menos 2 caracteres").max(100),
+  apellidos: z.string().trim().min(2, "Los apellidos deben tener al menos 2 caracteres").max(150),
+  dni: z
+    .string()
+    .transform(normalizarDocumento)
+    .refine(esDocumentoValido, "DNI o NIE no válido (revisa la letra)"),
+  numeroLicencia: z.string().trim().max(50).default(""),
+  numeroFederativa: z.string().trim().max(50).default(""),
+  fechaNacimiento: z
+    .unknown()
+    .transform((v) => normalizarFechaNacimiento(v))
+    .refine((v): v is string => v !== null, "Fecha de nacimiento no válida")
+    .refine((v) => v !== null && esFechaNacimientoValida(v), "La fecha de nacimiento debe estar entre 1900 y hoy"),
+  /** Opcional. */
+  provinciaId: z.number().int().positive().nullable().default(null),
+});
+
+export type AltaParticipante = z.infer<typeof altaParticipanteSchema>;
 
 export const updateParticipanteSchema = createParticipanteSchema.partial();
 
@@ -19,6 +46,7 @@ export const createCatchSchema = z.object({
   rio: z.string().max(100).default(""),
   longitudCm: z
     .number()
+    .int("La medida es en centímetros enteros")
     .min(1, "La longitud debe ser mayor que 0")
     .max(200, "Longitud máxima 200 cm"),
   valida: z.boolean().default(true),
@@ -49,16 +77,27 @@ export const createSessionSchema = z.object({
   juez: z.string().max(200).default(""),
 });
 
-export const loginSchema = z.object({
-  email: z.string().email("Email inválido"),
-  password: z.string().min(6, "La contraseña debe tener al menos 6 caracteres"),
-});
+/** Login con email (staff) o con el usuario de pescador de una competición. */
+export const loginSchema = z
+  .object({
+    usuario: z.string().trim().min(1).max(255).optional(),
+    email: z.string().trim().min(1).max(255).optional(),
+    password: z.string().min(6, "La contraseña debe tener al menos 6 caracteres"),
+  })
+  .transform((v, ctx) => {
+    const usuario = v.usuario ?? v.email;
+    if (!usuario) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["usuario"], message: "Indica tu usuario o email" });
+      return z.NEVER;
+    }
+    return { usuario, password: v.password };
+  });
 
 export const createUserSchema = z.object({
   email: z.string().email("Email inválido"),
   nombre: z.string().min(2).max(100),
   password: z.string().min(6, "Mínimo 6 caracteres"),
-  rol: z.enum(["admin", "organizador", "juez"]).default("juez"),
+  rol: z.literal("admin").default("admin"),
 });
 
 export type CreateParticipanteFormValues = z.infer<typeof createParticipanteSchema>;
