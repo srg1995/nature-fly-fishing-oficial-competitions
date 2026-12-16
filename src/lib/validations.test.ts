@@ -40,17 +40,22 @@ describe("createCatchSchema", () => {
 });
 
 describe("loginSchema", () => {
-  it("exige email válido y contraseña de 6+ caracteres", () => {
-    expect(loginSchema.safeParse({ email: "a@b.es", password: "123456" }).success).toBe(true);
-    expect(loginSchema.safeParse({ email: "no", password: "123456" }).success).toBe(false);
+  it("acepta email o usuario y exige contraseña de 6+ caracteres", () => {
+    expect(loginSchema.parse({ email: "a@b.es", password: "123456" })).toEqual({
+      usuario: "a@b.es",
+      password: "123456",
+    });
+    expect(loginSchema.parse({ usuario: " kzt4-007 ", password: "abc234" }).usuario).toBe("kzt4-007");
+    expect(loginSchema.safeParse({ password: "123456" }).success).toBe(false);
     expect(loginSchema.safeParse({ email: "a@b.es", password: "123" }).success).toBe(false);
   });
 });
 
 describe("createUserSchema", () => {
-  it("usa juez como rol por defecto y no permite super_admin", () => {
+  it("solo crea admins: no permite super_admin ni roles antiguos", () => {
     const base = { email: "a@b.es", nombre: "Ana", password: "123456" };
-    expect(createUserSchema.parse(base).rol).toBe("juez");
+    expect(createUserSchema.parse(base).rol).toBe("admin");
+    expect(createUserSchema.safeParse({ ...base, rol: "juez" }).success).toBe(false);
     expect(createUserSchema.safeParse({ ...base, rol: "super_admin" }).success).toBe(false);
   });
 });

@@ -10,7 +10,8 @@
     {#if data.empty}
       <div class="max-w-md text-center space-y-2 mx-auto py-20">
         <h1 class="text-2xl font-bold">Sin competiciones asignadas</h1>
-        <p class="text-muted-foreground text-sm">No hay competiciones disponibles todavía.</p>
+        <p class="text-muted-foreground text-sm">Pide al superadmin que te asigne alguna competición.</p>
+        <a href="/logout" class="inline-block text-sm underline">Cerrar sesión</a>
       </div>
     {:else}
       <div class="flex items-start justify-between gap-4">
@@ -18,12 +19,15 @@
           <h1 class="text-2xl font-bold">Panel global</h1>
           <p class="text-sm text-muted-foreground">Torre de control de todas las competiciones.</p>
         </div>
-        <a
-          href="/panel/competiciones/nueva"
-          class="inline-flex items-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
-        >
-          Nueva competición
-        </a>
+        <div class="flex items-center gap-2">
+          <a href="/panel/usuarios" class="rounded-md border border-input px-4 py-2 text-sm hover:bg-muted">Usuarios</a>
+          <a
+            href="/panel/competiciones/nueva"
+            class="inline-flex items-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
+          >
+            Nueva competición
+          </a>
+        </div>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-5 gap-3">

@@ -1,9 +1,11 @@
 import { db } from "@/db";
 import {
+  competitionAdmins,
   competitions,
   comunidadesAutonomas,
   provincias,
 } from "@/db/schema";
+import { generarCodigoAcceso } from "../credenciales";
 import { and, desc, eq, ilike, inArray, or, SQL } from "drizzle-orm";
 import type {
   Competition,
@@ -17,6 +19,7 @@ function rowToCompetition(row: typeof competitions.$inferSelect): Competition {
   return {
     id: row.id,
     slug: row.slug,
+    codigoAcceso: row.codigoAcceso,
     nombre: row.nombre,
     edicion: row.edicion,
     modalidad: row.modalidad,
@@ -68,6 +71,8 @@ export interface ListCompetitionsFilters {
   comunidadAutonomaId?: number;
   provinciaId?: number;
   search?: string;
+  /** Solo las competiciones que tiene asignadas este admin. */
+  adminUserId?: string;
 }
 
 export async function listCompetitions(
@@ -87,6 +92,17 @@ export async function listCompetitions(
   }
   if (filters.provinciaId !== undefined) {
     conditions.push(eq(competitions.provinciaId, filters.provinciaId));
+  }
+  if (filters.adminUserId) {
+    conditions.push(
+      inArray(
+        competitions.id,
+        db
+          .select({ id: competitionAdmins.competitionId })
+          .from(competitionAdmins)
+          .where(eq(competitionAdmins.userId, filters.adminUserId))
+      )
+    );
   }
   if (filters.search) {
     const term = `%${filters.search}%`;
@@ -117,6 +133,7 @@ export async function createCompetition(
     .insert(competitions)
     .values({
       slug: input.slug,
+      codigoAcceso: input.codigoAcceso ?? generarCodigoAcceso(),
       nombre: input.nombre,
       edicion: input.edicion,
       modalidad: input.modalidad,
@@ -144,6 +161,7 @@ export async function updateCompetition(
   input: UpdateCompetitionInput
 ): Promise<Competition | null> {
   const patch: Partial<typeof competitions.$inferInsert> = { updatedAt: new Date() };
+  if (input.codigoAcceso !== undefined) patch.codigoAcceso = input.codigoAcceso;
   if (input.nombre !== undefined) patch.nombre = input.nombre;
   if (input.edicion !== undefined) patch.edicion = input.edicion;
   if (input.modalidad !== undefined) patch.modalidad = input.modalidad;

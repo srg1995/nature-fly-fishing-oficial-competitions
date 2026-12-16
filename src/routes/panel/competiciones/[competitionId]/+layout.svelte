@@ -14,7 +14,8 @@
     { href: "resultados", label: "Resultados" },
   ];
 
-  if (data.session.rol === "admin" || data.session.rol === "organizador") {
+  if (data.session.rol === "admin" || data.session.rol === "super_admin") {
+    tabs.push({ href: "accesos", label: "Accesos de pescadores" });
     tabs.push({ href: "admin", label: "Administración" });
   }
 </script>
@@ -34,7 +35,7 @@
     <slot />
   </main>
   {:else}
-  <header class="border-b bg-card">
+  <header class="border-b bg-card print:hidden">
     <div class="max-w-7xl mx-auto p-4 flex items-center justify-between gap-4">
       <div>
         <a href="/panel/competiciones" class="text-xs text-muted-foreground hover:underline">← Competiciones</a>

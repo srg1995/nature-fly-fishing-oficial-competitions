@@ -49,16 +49,27 @@ export const createSessionSchema = z.object({
   juez: z.string().max(200).default(""),
 });
 
-export const loginSchema = z.object({
-  email: z.string().email("Email inválido"),
-  password: z.string().min(6, "La contraseña debe tener al menos 6 caracteres"),
-});
+/** Login con email (staff) o con el usuario de pescador de una competición. */
+export const loginSchema = z
+  .object({
+    usuario: z.string().trim().min(1).max(255).optional(),
+    email: z.string().trim().min(1).max(255).optional(),
+    password: z.string().min(6, "La contraseña debe tener al menos 6 caracteres"),
+  })
+  .transform((v, ctx) => {
+    const usuario = v.usuario ?? v.email;
+    if (!usuario) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["usuario"], message: "Indica tu usuario o email" });
+      return z.NEVER;
+    }
+    return { usuario, password: v.password };
+  });
 
 export const createUserSchema = z.object({
   email: z.string().email("Email inválido"),
   nombre: z.string().min(2).max(100),
   password: z.string().min(6, "Mínimo 6 caracteres"),
-  rol: z.enum(["admin", "organizador", "juez"]).default("juez"),
+  rol: z.literal("admin").default("admin"),
 });
 
 export type CreateParticipanteFormValues = z.infer<typeof createParticipanteSchema>;

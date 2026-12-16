@@ -36,6 +36,13 @@
       "when": 1713657600004,
       "tag": "0005_catch_records_client_uid",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1713657600005,
+      "tag": "0006_roles_y_credenciales",
+      "breakpoints": true
     }
   ]
 }

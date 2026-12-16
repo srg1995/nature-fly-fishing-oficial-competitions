@@ -1,5 +1,13 @@
 // ─── Roles ────────────────────────────────────────────────────────────────────
+/**
+ * Roles de las cuentas de `users`. En uso: super_admin y admin.
+ * 'organizador' y 'juez' quedan por compatibilidad (la migración 0006 los
+ * convierte en admin).
+ */
 export type UserRole = "super_admin" | "admin" | "organizador" | "juez";
+
+/** Rol de una sesión: los de `users` más el pescador de una competición. */
+export type SessionRole = UserRole | "pescador";
 
 // ─── Geography ────────────────────────────────────────────────────────────────
 export interface ComunidadAutonoma {
@@ -32,6 +40,7 @@ export type EstadoCompeticion =
 export interface Competition {
   id: string;
   slug: string;
+  codigoAcceso: string;
   nombre: string;
   edicion: string;
   modalidad: string;
@@ -55,8 +64,11 @@ export interface Competition {
 
 export type CreateCompetitionInput = Omit<
   Competition,
-  "id" | "createdAt" | "updatedAt"
->;
+  "id" | "codigoAcceso" | "createdAt" | "updatedAt"
+> & {
+  /** Si no se indica, se genera uno al azar. */
+  codigoAcceso?: string;
+};
 export type UpdateCompetitionInput = Partial<
   Omit<Competition, "id" | "slug" | "createdAt" | "updatedAt">
 >;

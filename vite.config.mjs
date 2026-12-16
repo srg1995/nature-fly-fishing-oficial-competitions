@@ -52,6 +52,8 @@ export default defineConfig(({ mode }) => {
           "src/lib/utils.ts",
           "src/lib/auth-server.ts",
           "src/lib/auth-competition.ts",
+          "src/lib/acceso.ts",
+          "src/lib/credenciales.ts",
           "src/lib/validations.ts",
           "src/lib/validations-competition.ts",
           "src/lib/excel.ts",

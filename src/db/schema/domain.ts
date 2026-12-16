@@ -36,6 +36,9 @@ export const participantes = pgTable(
     club: varchar("club", { length: 255 }).notNull().default(""),
     tramo: varchar("tramo", { length: 100 }).notNull().default(""),
     rio: varchar("rio", { length: 100 }).notNull().default(""),
+    usuario: varchar("usuario", { length: 40 }),
+    passwordHash: varchar("password_hash", { length: 255 }),
+    credencialesAt: timestamp("credenciales_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -44,6 +47,7 @@ export const participantes = pgTable(
       .notNull(),
   },
   (table) => ({
+    usuarioUnique: uniqueIndex("participantes_usuario_key").on(table.usuario),
     competitionIdx: index("participantes_competition_id_idx").on(
       table.competitionId
     ),

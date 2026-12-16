@@ -1,3 +1,4 @@
+import { filtroCompeticionesDeSesion } from "$lib/acceso";
 import { requireAnySession, requireSuperAdmin, toJsonResponse } from "$lib/auth-competition";
 import { createAuditEntry } from "$lib/db";
 import {
@@ -24,9 +25,9 @@ const isEstado = (v: string): v is EstadoCompeticion => (estadoValues as string[
 
 export const GET: RequestHandler = async ({ url, locals }) => {
   try {
-    requireAnySession(locals.session);
+    const safe = requireAnySession(locals.session);
     const sp = url.searchParams;
-    const filters: ListCompetitionsFilters = {};
+    const filters: ListCompetitionsFilters = filtroCompeticionesDeSesion(safe);
     const nivel = sp.get("nivel");
     const estado = sp.get("estado");
     const caId = sp.get("comunidadAutonomaId");
