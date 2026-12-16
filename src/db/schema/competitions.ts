@@ -64,6 +64,10 @@ export const competitions = pgTable(
       onDelete: "set null",
     }),
     totalMangas: integer("total_mangas").notNull().default(4),
+    /** Mangas publicadas a los pescadores (de la 1 a esta). */
+    mangasVisibles: integer("mangas_visibles").notNull().default(0),
+    /** Mangas con las plicas cerradas por el admin (de la 1 a esta). */
+    mangasCerradas: integer("mangas_cerradas").notNull().default(0),
     minimaLongitud: numeric("minima_longitud", { precision: 4, scale: 1 })
       .notNull()
       .default("19"),

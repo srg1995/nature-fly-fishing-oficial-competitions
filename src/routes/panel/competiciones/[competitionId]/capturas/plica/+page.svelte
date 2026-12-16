@@ -46,7 +46,7 @@
     <div>
       <h2 class="text-2xl font-bold">Registrar plica</h2>
       <p class="text-sm text-muted-foreground">
-        Escribe el nº de plica, la manga y todas las medidas seguidas (ej. <code>23,5 31 18</code>).
+        Escribe el nº de plica, la manga y todas las medidas seguidas (en cm enteros, ej. <code>23 31 18</code>).
         <kbd class="rounded border px-1">Enter</kbd> en la plica salta a las medidas;
         <kbd class="rounded border px-1">Ctrl</kbd>+<kbd class="rounded border px-1">Enter</kbd> guarda.
       </p>
@@ -136,7 +136,7 @@
         bind:this={medidasInput}
         bind:value={medidas}
         onkeydown={medidasKeydown}
-        placeholder="23,5 31 18 27"
+        placeholder="23 31 18 27"
         class="w-full rounded-md border border-input px-3 py-2 text-lg font-mono"
       ></textarea>
       {#if parseo.errores.length > 0}

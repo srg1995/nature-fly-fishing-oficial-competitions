@@ -15,7 +15,7 @@ export const capturaRioSchema = z.object({
   uid: z.string().uuid(),
   pescadorId: z.string().uuid(),
   manga: z.number().int().min(1).max(10),
-  longitudCm: z.number().min(1).max(200),
+  longitudCm: z.number().int().min(1).max(200),
   hora: z
     .string()
     .regex(/^\d{2}:\d{2}$/)
@@ -54,30 +54,25 @@ export function formatearHora(fecha: Date): string {
 }
 
 /**
- * Lee la medida que el controlador está tecleando ("23,5"): número en cm con
- * un decimal como máximo, o null si aún no es válida.
+ * Lee la medida que el controlador está tecleando ("23"): centímetros enteros
+ * entre 1 y 200, o null si aún no es válida.
  */
 export function leerMedida(texto: string): number | null {
-  const normalizado = texto.trim().replace(",", ".");
-  if (!/^\d{1,3}(\.\d)?$/.test(normalizado)) return null;
+  const normalizado = texto.trim();
+  if (!/^\d{1,3}$/.test(normalizado)) return null;
   const valor = Number(normalizado);
   return valor >= 1 && valor <= 200 ? valor : null;
 }
 
 /**
  * Aplica una tecla del teclado numérico al texto de la medida.
- * Admite dígitos, "," (decimal) y "⌫" (borrar); limita a 3 enteros y 1 decimal.
+ * Admite dígitos y "⌫" (borrar); las medidas son en cm enteros, hasta 3 cifras.
  */
 export function pulsarTecla(texto: string, tecla: string): string {
   if (tecla === "⌫") return texto.slice(0, -1);
-  if (tecla === ",") {
-    return texto === "" || texto.includes(",") ? texto : `${texto},`;
-  }
   if (!/^\d$/.test(tecla)) return texto;
-  const [enteros, decimales] = texto.split(",");
-  if (decimales !== undefined) return decimales.length >= 1 ? texto : texto + tecla;
-  if (enteros === "0") return tecla;
-  return enteros.length >= 3 ? texto : texto + tecla;
+  if (texto === "0") return tecla;
+  return texto.length >= 3 ? texto : texto + tecla;
 }
 
 export function nuevaCaptura(

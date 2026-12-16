@@ -2,7 +2,8 @@
  * Credenciales de pescadores: cada pescador recibe, en papel, un usuario y
  * una contraseña que solo valen para su competición.
  *
- * Usuario: `<código de la competición>-<plica>`, p. ej. `kzt4-007`.
+ * Usuario: el nombre del pescador y un identificador automático de 4 cifras,
+ * p. ej. `ana-4821`. Es único en toda la app.
  * Contraseña: 6 caracteres sin los que se confunden al leer (0/o, 1/l/i).
  */
 
@@ -30,33 +31,9 @@ export function generarPassword(aleatorio: GeneradorAleatorio = aleatorioSeguro)
   return cadenaAleatoria(LONGITUD_PASSWORD, aleatorio);
 }
 
+/** Código interno de la competición (ya no forma parte del usuario del pescador). */
 export function generarCodigoAcceso(aleatorio: GeneradorAleatorio = aleatorioSeguro): string {
   return cadenaAleatoria(LONGITUD_CODIGO, aleatorio);
-}
-
-/** Código de acceso válido: 2 a 12 letras minúsculas o números. */
-export function esCodigoAccesoValido(codigo: string): boolean {
-  return /^[a-z0-9]{2,12}$/.test(codigo);
-}
-
-/**
- * Normaliza la plica para el usuario: los números se rellenan a 3 cifras
- * (`7` → `007`) y el resto se pasa a minúsculas sin espacios ni símbolos.
- * Devuelve null si la plica queda vacía.
- */
-export function normalizarPlica(plica: string): string | null {
-  const limpia = plica.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
-  if (limpia === "") return null;
-  if (/^\d+$/.test(limpia)) {
-    return String(Number(limpia)).padStart(3, "0");
-  }
-  return limpia;
-}
-
-export function formarUsuario(codigoAcceso: string, plica: string): string | null {
-  const plicaNormalizada = normalizarPlica(plica);
-  if (!plicaNormalizada) return null;
-  return `${codigoAcceso}-${plicaNormalizada}`;
 }
 
 /** Lo que se teclea en el login: un email es de staff; lo demás, de pescador. */
@@ -69,52 +46,56 @@ export function normalizarUsuario(identificador: string): string {
   return identificador.trim().toLowerCase().replace(/\s+/g, "");
 }
 
-export interface ParticipanteSinCredencial {
-  id: string;
-  nombre: string;
-  plica: string;
-}
-
-export interface PlanCredenciales {
-  /** Participantes a los que se les puede generar usuario. */
-  asignables: Array<{ id: string; nombre: string; plica: string; usuario: string }>;
-  /** Participantes sin plica o con una plica repetida: hay que corregirlos antes. */
-  errores: string[];
+/** Primera palabra del nombre, sin tildes ni símbolos: "José Luis" → "jose". */
+export function baseUsuario(nombre: string): string {
+  const primera = nombre
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .split(/\s+/)[0]
+    .replace(/[^a-z0-9]/g, "");
+  return primera.slice(0, 20) || "pescador";
 }
 
 /**
- * Decide el usuario de cada participante y detecta los problemas que
- * impedirían generarlo (plica vacía o dos participantes con la misma plica).
+ * Usuario nuevo: el nombre y 4 cifras al azar que no use nadie más
+ * (`ocupados` son todos los usuarios ya existentes en la app).
  */
-export function planificarCredenciales(
-  codigoAcceso: string,
-  participantes: ParticipanteSinCredencial[]
-): PlanCredenciales {
-  const porUsuario = new Map<string, ParticipanteSinCredencial[]>();
-  const errores: string[] = [];
-
-  for (const p of participantes) {
-    const usuario = formarUsuario(codigoAcceso, p.plica);
-    if (!usuario) {
-      errores.push(`${p.nombre}: no tiene nº de plica`);
-      continue;
-    }
-    porUsuario.set(usuario, [...(porUsuario.get(usuario) ?? []), p]);
+export function generarUsuario(
+  nombre: string,
+  ocupados: Set<string>,
+  aleatorio: GeneradorAleatorio = aleatorioSeguro
+): string {
+  const base = baseUsuario(nombre);
+  for (let intento = 0; intento < 100; intento++) {
+    const cifras = aleatorio(4, 10).join("");
+    const usuario = `${base}-${cifras}`;
+    if (!ocupados.has(usuario)) return usuario;
   }
+  throw new Error(`No se ha podido generar un usuario libre para ${nombre}`);
+}
 
-  const asignables: PlanCredenciales["asignables"] = [];
-  for (const [usuario, grupo] of porUsuario) {
-    if (grupo.length > 1) {
-      errores.push(
-        `Plica ${grupo[0].plica} repetida: ${grupo.map((p) => p.nombre).join(", ")}`
-      );
-      continue;
-    }
-    const [p] = grupo;
-    asignables.push({ id: p.id, nombre: p.nombre, plica: p.plica, usuario });
-  }
+export interface ParticipanteParaCredencial {
+  id: string;
+  nombre: string;
+  usuario: string | null;
+}
 
-  return { asignables, errores };
+/**
+ * Usuario de cada participante: conserva el que ya tenga y genera uno nuevo
+ * para los demás, sin repetir ninguno de `ocupados` (que se actualiza).
+ */
+export function asignarUsuarios(
+  participantes: ParticipanteParaCredencial[],
+  ocupados: Set<string>,
+  aleatorio: GeneradorAleatorio = aleatorioSeguro
+): Array<{ id: string; nombre: string; usuario: string }> {
+  return participantes.map((p) => {
+    const usuario = p.usuario ?? generarUsuario(p.nombre, ocupados, aleatorio);
+    ocupados.add(usuario);
+    return { id: p.id, nombre: p.nombre, usuario };
+  });
 }
 
 /**

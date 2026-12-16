@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  adminsAsignables,
+  filtrarAdminIds,
   competicionDeRuta,
   esApiPermitidaParaPescador,
   esPescador,
@@ -86,5 +88,22 @@ describe("sesionPescadorVigente", () => {
     expect(sesionPescadorVigente(pescador, { ...vigente, estadoCompeticion: "archivada" })).toBe(false);
     expect(sesionPescadorVigente(pescador, { ...vigente, competitionId: "otra" })).toBe(false);
     expect(sesionPescadorVigente(pescador, null)).toBe(false);
+  });
+});
+
+describe("admins asignables", () => {
+  const usuarios = [
+    { id: "s", rol: "super_admin" },
+    { id: "a", rol: "admin" },
+    { id: "o", rol: "organizador" },
+    { id: "j", rol: "juez" },
+  ];
+
+  it("solo ofrece admins, no superadmins", () => {
+    expect(adminsAsignables(usuarios).map((u) => u.id)).toEqual(["a", "o", "j"]);
+  });
+
+  it("descarta ids que no son admins y los repetidos", () => {
+    expect(filtrarAdminIds(["a", "s", "x", "a", "j"], usuarios)).toEqual(["a", "j"]);
   });
 });

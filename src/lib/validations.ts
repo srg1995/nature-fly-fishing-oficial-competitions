@@ -1,4 +1,10 @@
 import { z } from "zod";
+import {
+  esDocumentoValido,
+  esFechaNacimientoValida,
+  normalizarDocumento,
+  normalizarFechaNacimiento,
+} from "./participante";
 
 export const createParticipanteSchema = z.object({
   nombre: z.string().min(2, "El nombre debe tener al menos 2 caracteres").max(100),
@@ -8,6 +14,27 @@ export const createParticipanteSchema = z.object({
   tramo: z.string().max(100).default(""),
   rio: z.string().max(100).default(""),
 });
+
+/** Alta de un participante desde el panel o desde Excel. */
+export const altaParticipanteSchema = z.object({
+  nombre: z.string().trim().min(2, "El nombre debe tener al menos 2 caracteres").max(100),
+  apellidos: z.string().trim().min(2, "Los apellidos deben tener al menos 2 caracteres").max(150),
+  dni: z
+    .string()
+    .transform(normalizarDocumento)
+    .refine(esDocumentoValido, "DNI o NIE no válido (revisa la letra)"),
+  numeroLicencia: z.string().trim().max(50).default(""),
+  numeroFederativa: z.string().trim().max(50).default(""),
+  fechaNacimiento: z
+    .unknown()
+    .transform((v) => normalizarFechaNacimiento(v))
+    .refine((v): v is string => v !== null, "Fecha de nacimiento no válida")
+    .refine((v) => v !== null && esFechaNacimientoValida(v), "La fecha de nacimiento debe estar entre 1900 y hoy"),
+  /** Opcional. */
+  provinciaId: z.number().int().positive().nullable().default(null),
+});
+
+export type AltaParticipante = z.infer<typeof altaParticipanteSchema>;
 
 export const updateParticipanteSchema = createParticipanteSchema.partial();
 
@@ -19,6 +46,7 @@ export const createCatchSchema = z.object({
   rio: z.string().max(100).default(""),
   longitudCm: z
     .number()
+    .int("La medida es en centímetros enteros")
     .min(1, "La longitud debe ser mayor que 0")
     .max(200, "Longitud máxima 200 cm"),
   valida: z.boolean().default(true),

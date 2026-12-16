@@ -1,7 +1,6 @@
-import { createUser, deleteUser, getUsers } from "$lib/db";
-import { createUserSchema } from "$lib/validations";
+import { deleteUser, getUsers } from "$lib/db";
+import { crearAdminDesdeFormulario } from "$lib/server/alta-admin";
 import { fail, redirect } from "@sveltejs/kit";
-import bcrypt from "bcryptjs";
 
 function exigirSuperAdmin(locals: App.Locals) {
   if (!locals.session || locals.session.rol !== "super_admin") throw redirect(302, "/panel");
@@ -16,24 +15,9 @@ export const load = async ({ locals }) => {
 export const actions = {
   crear: async ({ request, locals }) => {
     exigirSuperAdmin(locals);
-    const form = await request.formData();
-    const parsed = createUserSchema.safeParse({
-      nombre: String(form.get("nombre") ?? "").trim(),
-      email: String(form.get("email") ?? "").trim().toLowerCase(),
-      password: String(form.get("password") ?? ""),
-    });
-    if (!parsed.success) {
-      return fail(400, { error: parsed.error.issues[0]?.message ?? "Datos inválidos" });
-    }
-    try {
-      await createUser({
-        ...parsed.data,
-        passwordHash: await bcrypt.hash(parsed.data.password, 12),
-      });
-    } catch {
-      return fail(400, { error: "Ya existe un usuario con ese email" });
-    }
-    return { creado: parsed.data.email };
+    const resultado = await crearAdminDesdeFormulario(await request.formData());
+    if (!resultado.ok) return fail(400, { error: resultado.error });
+    return { creado: resultado.admin.email };
   },
 
   borrar: async ({ request, locals }) => {

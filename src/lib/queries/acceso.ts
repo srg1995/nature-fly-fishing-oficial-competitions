@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { competitionAdmins, competitions, participantes, users } from "@/db/schema";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import type { EstadoCompeticion } from "@/types";
 
 // ─── Admins por competición ──────────────────────────────────────────────────
@@ -132,35 +132,54 @@ export interface ParticipanteCredencial {
   plica: string;
   club: string;
   usuario: string | null;
+  password: string | null;
   credencialesAt: Date | null;
 }
 
 export async function listParticipantesConCredenciales(
   competitionId: string
 ): Promise<ParticipanteCredencial[]> {
-  return db
+  const rows = await db
     .select({
       id: participantes.id,
       nombre: participantes.nombre,
+      apellidos: participantes.apellidos,
       plica: participantes.plica,
       club: participantes.club,
       usuario: participantes.usuario,
+      password: participantes.passwordVisible,
       credencialesAt: participantes.credencialesAt,
     })
     .from(participantes)
     .where(eq(participantes.competitionId, competitionId))
-    .orderBy(asc(participantes.plica), asc(participantes.nombre));
+    .orderBy(sql`length(${participantes.plica})`, asc(participantes.plica), asc(participantes.nombre));
+  // Nombre completo para la tabla y la hoja impresa.
+  return rows.map(({ apellidos, ...p }) => ({ ...p, nombre: `${p.nombre} ${apellidos}`.trim() }));
+}
+
+/** Todos los usuarios de pescador ya usados en la app (para no repetirlos). */
+export async function listUsuariosOcupados(): Promise<Set<string>> {
+  const rows = await db
+    .select({ usuario: participantes.usuario })
+    .from(participantes)
+    .where(isNotNull(participantes.usuario));
+  return new Set(rows.map((r) => r.usuario).filter((u): u is string => !!u));
 }
 
 export async function guardarCredenciales(
   competitionId: string,
-  credenciales: Array<{ id: string; usuario: string; passwordHash: string }>
+  credenciales: Array<{ id: string; usuario: string; password: string; passwordHash: string }>
 ): Promise<void> {
   const ahora = new Date();
   for (const c of credenciales) {
     await db
       .update(participantes)
-      .set({ usuario: c.usuario, passwordHash: c.passwordHash, credencialesAt: ahora })
+      .set({
+        usuario: c.usuario,
+        passwordHash: c.passwordHash,
+        passwordVisible: c.password,
+        credencialesAt: ahora,
+      })
       .where(and(eq(participantes.id, c.id), eq(participantes.competitionId, competitionId)));
   }
 }

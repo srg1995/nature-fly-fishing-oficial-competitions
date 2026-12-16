@@ -1,5 +1,7 @@
 /**
  * Datos de prueba para ver los roles: un superadmin, dos admins y pescadores.
+ * Ana y Luis quedan emparejados (uno pesca y el otro le controla) para probar
+ * la plica desde el móvil.
  * Se puede ejecutar varias veces: actualiza lo que ya existe.
  *
  *   bun db:seed:roles
@@ -39,13 +41,19 @@ const COMPETICIONES = [
 ];
 
 const PESCADORES = [
-  { plica: "1", nombre: "Ana Pescadora", club: "Club Río Porma" },
-  { plica: "2", nombre: "Luis Lance", club: "Club Río Porma" },
-  { plica: "3", nombre: "Eva Mosca", club: "Club Esla" },
-  { plica: "4", nombre: "Pablo Trucha", club: "Club Esla" },
-  { plica: "5", nombre: "Marta Ninfa", club: "Club Cares" },
-  { plica: "6", nombre: "Jorge Seca", club: "Club Cares" },
+  { plica: "1", nombre: "Ana", apellidos: "Pescadora Ruiz", nacimiento: "1985-03-07", provincia: "León" },
+  { plica: "2", nombre: "Luis", apellidos: "Lance García", nacimiento: "1979-11-21", provincia: "León" },
+  { plica: "3", nombre: "Eva", apellidos: "Mosca Martín", nacimiento: "1992-06-02", provincia: "Asturias" },
+  { plica: "4", nombre: "Pablo", apellidos: "Trucha López", nacimiento: "1988-01-15", provincia: "Madrid" },
+  { plica: "5", nombre: "Marta", apellidos: "Ninfa Sanz", nacimiento: "1995-09-30", provincia: null },
+  { plica: "6", nombre: "Jorge", apellidos: "Seca Díaz", nacimiento: "1970-04-12", provincia: null },
 ];
+
+/** DNI inventado pero con letra de control válida. */
+function dniDePrueba(n) {
+  const numero = 10000000 + n;
+  return `${numero}${"TRWAGMYFPDXBNJZSQVHLCKE"[numero % 23]}`;
+}
 
 const sql = postgres(connectionString, { max: 1 });
 
@@ -83,23 +91,78 @@ async function main() {
     ON CONFLICT DO NOTHING
   `;
 
+  // Quita los pescadores de prueba con el formato de usuario antiguo (prue-001…).
+  await sql`DELETE FROM participantes WHERE usuario LIKE 'prue-%'`;
+
   const pescadores = [];
   for (const p of PESCADORES) {
-    const usuario = `prue-${p.plica.padStart(3, "0")}`;
+    // Mismo formato que la app (nombre y un identificador), pero fijo para poder documentarlo.
+    const usuario = `${p.nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()}-${1000 + Number(p.plica)}`;
     const password = `trucha${p.plica}`;
     const hash = await bcrypt.hash(password, 8);
     await sql`
-      INSERT INTO participantes (competition_id, nombre, plica, club, usuario, password_hash, credenciales_at)
-      VALUES (${compIds["competicion-de-prueba-roles"]}, ${p.nombre}, ${p.plica}, ${p.club}, ${usuario}, ${hash}, NOW())
+      INSERT INTO participantes (
+        competition_id, nombre, apellidos, dni, numero_licencia, numero_federativa, fecha_nacimiento,
+        provincia_id, plica, usuario, password_hash, password_visible, credenciales_at
+      )
+      VALUES (
+        ${compIds["competicion-de-prueba-roles"]}, ${p.nombre}, ${p.apellidos}, ${dniDePrueba(Number(p.plica))},
+        ${`LIC-${p.plica}`}, ${`FED-${p.plica}`}, ${p.nacimiento},
+        (SELECT id FROM provincias WHERE nombre = ${p.provincia}), ${p.plica}, ${usuario}, ${hash}, ${password}, NOW()
+      )
       ON CONFLICT (usuario) DO UPDATE
-        SET nombre = EXCLUDED.nombre, password_hash = EXCLUDED.password_hash, credenciales_at = NOW()
+        SET nombre = EXCLUDED.nombre, apellidos = EXCLUDED.apellidos, dni = EXCLUDED.dni,
+            numero_licencia = EXCLUDED.numero_licencia, numero_federativa = EXCLUDED.numero_federativa,
+            fecha_nacimiento = EXCLUDED.fecha_nacimiento, provincia_id = EXCLUDED.provincia_id,
+            password_hash = EXCLUDED.password_hash, password_visible = EXCLUDED.password_visible,
+            credenciales_at = NOW()
     `;
-    pescadores.push({ usuario, password, nombre: p.nombre });
+    pescadores.push({ usuario, password, nombre: `${p.nombre} ${p.apellidos}` });
   }
+
+  // ── Pareja para probar la plica desde el móvil del pescador ──────────────
+  // Ana (lote 1) y Luis (lote 2) comparten tramo en cada manga y se turnan:
+  // en las impares pesca Ana y la controla Luis; en las pares, al revés.
+  const compPrueba = compIds["competicion-de-prueba-roles"];
+  const MANGAS = 4;
+  const lote = (pescaEnImpares) =>
+    Array.from({ length: MANGAS }, (_, i) => ({
+      manga: i + 1,
+      tramo: String(i + 1),
+      rol: (i % 2 === 0) === pescaEnImpares ? "pesca" : "control",
+    }));
+  const loteIds = {};
+  for (const [numero, mangas] of [
+    [1, lote(true)],
+    [2, lote(false)],
+  ]) {
+    const [row] = await sql`
+      INSERT INTO lotes (competition_id, numero, mangas)
+      VALUES (${compPrueba}, ${numero}, ${sql.json(mangas)})
+      ON CONFLICT (competition_id, numero) DO UPDATE SET mangas = EXCLUDED.mangas, updated_at = NOW()
+      RETURNING id
+    `;
+    loteIds[numero] = row.id;
+  }
+  await sql`UPDATE participantes SET lote_id = NULL WHERE competition_id = ${compPrueba}`;
+  await sql`UPDATE participantes SET lote_id = ${loteIds[1]} WHERE usuario = 'ana-1001'`;
+  await sql`UPDATE participantes SET lote_id = ${loteIds[2]} WHERE usuario = 'luis-1002'`;
+
+  // En curso, con las mangas 1 y 2 publicadas y ninguna cerrada. Cada vez que
+  // se ejecuta, las plicas de la competición de prueba empiezan vacías.
+  await sql`
+    UPDATE competitions
+    SET estado = 'en_curso', total_mangas = ${MANGAS}, minima_longitud = 19, mangas_visibles = 2, mangas_cerradas = 0
+    WHERE id = ${compPrueba}
+  `;
+  await sql`DELETE FROM plica_aceptaciones WHERE competition_id = ${compPrueba}`;
+  await sql`DELETE FROM plica_finalizaciones WHERE competition_id = ${compPrueba}`;
+  await sql`DELETE FROM catch_records WHERE competition_id = ${compPrueba}`;
 
   console.log("\n✅ Datos de prueba listos. Accesos:\n");
   for (const u of STAFF) console.log(`  ${u.rol.padEnd(12)} ${u.email.padEnd(24)} ${u.password}`);
   for (const p of pescadores) console.log(`  ${"pescador".padEnd(12)} ${p.usuario.padEnd(24)} ${p.password}   (${p.nombre})`);
+  console.log("\n  Plica: manga 1 → pesca Ana, controla Luis · manga 2 → pesca Luis, controla Ana");
   console.log("");
 }
 

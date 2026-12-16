@@ -33,6 +33,8 @@ function rowToCompetition(row: typeof competitions.$inferSelect): Competition {
     organizador: row.organizador,
     organizadorUserId: row.organizadorUserId,
     totalMangas: row.totalMangas,
+    mangasVisibles: row.mangasVisibles,
+    mangasCerradas: row.mangasCerradas,
     minimaLongitud: Number(row.minimaLongitud),
     rios: row.rios,
     tramos: row.tramos,
@@ -211,4 +213,15 @@ export async function listProvincias(comunidadAutonomaId?: number) {
       .orderBy(provincias.nombre);
   }
   return db.select().from(provincias).orderBy(provincias.nombre);
+}
+
+/** Guarda hasta qué manga están publicadas y cerradas las plicas. */
+export async function guardarEstadoMangas(
+  id: string,
+  estado: { mangasVisibles: number; mangasCerradas: number }
+): Promise<void> {
+  await db
+    .update(competitions)
+    .set({ ...estado, updatedAt: new Date() })
+    .where(eq(competitions.id, id));
 }

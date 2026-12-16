@@ -2,20 +2,25 @@ import { describe, expect, it } from "vitest";
 import {
   ALFABETO_LEGIBLE,
   aleatorioSeguro,
+  asignarUsuarios,
+  baseUsuario,
   enlaceLoginConCredenciales,
-  esCodigoAccesoValido,
   esUsuarioDePescador,
-  formarUsuario,
   generarCodigoAcceso,
   generarPassword,
+  generarUsuario,
   leerCredencialesDeHash,
-  normalizarPlica,
   normalizarUsuario,
-  planificarCredenciales,
 } from "./credenciales";
 
 /** Generador fijo: devuelve 0, 1, 2… para que el resultado sea predecible. */
 const secuencia = (n: number) => Array.from({ length: n }, (_, i) => i);
+
+/** Generador que devuelve las cifras indicadas, una tanda por llamada. */
+function tandas(...valores: number[][]) {
+  let i = 0;
+  return (n: number) => valores[i++ % valores.length].slice(0, n);
+}
 
 describe("generación aleatoria", () => {
   it("genera contraseñas de 6 caracteres legibles", () => {
@@ -29,9 +34,9 @@ describe("generación aleatoria", () => {
     for (const c of "01ilo") expect(ALFABETO_LEGIBLE).not.toContain(c);
   });
 
-  it("genera códigos de acceso de 4 caracteres válidos", () => {
+  it("genera códigos de competición de 4 caracteres", () => {
     expect(generarCodigoAcceso(secuencia)).toBe("abcd");
-    expect(esCodigoAccesoValido(generarCodigoAcceso())).toBe(true);
+    expect(generarCodigoAcceso()).toMatch(/^[a-z2-9]{4}$/);
   });
 
   it("el generador seguro respeta el rango", () => {
@@ -41,83 +46,61 @@ describe("generación aleatoria", () => {
   });
 });
 
-describe("código de acceso", () => {
-  it("acepta de 2 a 12 minúsculas o números", () => {
-    expect(esCodigoAccesoValido("kz")).toBe(true);
-    expect(esCodigoAccesoValido("leon2026")).toBe(true);
-    expect(esCodigoAccesoValido("k")).toBe(false);
-    expect(esCodigoAccesoValido("KZT4")).toBe(false);
-    expect(esCodigoAccesoValido("kz-4")).toBe(false);
-    expect(esCodigoAccesoValido("a".repeat(13))).toBe(false);
-  });
-});
-
 describe("usuario del pescador", () => {
-  it("rellena las plicas numéricas a 3 cifras", () => {
-    expect(normalizarPlica("7")).toBe("007");
-    expect(normalizarPlica("007")).toBe("007");
-    expect(normalizarPlica(" 0012 ")).toBe("012");
-    expect(normalizarPlica("1234")).toBe("1234");
+  it("usa la primera palabra del nombre sin tildes ni símbolos", () => {
+    expect(baseUsuario("José Luis")).toBe("jose");
+    expect(baseUsuario("  Íñigo ")).toBe("inigo");
+    expect(baseUsuario("María-José")).toBe("mariajose");
+    expect(baseUsuario("¡¡")).toBe("pescador");
   });
 
-  it("limpia las plicas con letras y rechaza las vacías", () => {
-    expect(normalizarPlica("A-12")).toBe("a12");
-    expect(normalizarPlica("  ")).toBeNull();
-    expect(normalizarPlica("--")).toBeNull();
+  it("añade 4 cifras y evita los usuarios ocupados", () => {
+    expect(generarUsuario("Ana", new Set(), tandas([4, 8, 2, 1]))).toBe("ana-4821");
+    const ocupados = new Set(["ana-4821"]);
+    expect(generarUsuario("Ana", ocupados, tandas([4, 8, 2, 1], [0, 0, 0, 7]))).toBe("ana-0007");
   });
 
-  it("forma el usuario con el código y la plica", () => {
-    expect(formarUsuario("kzt4", "7")).toBe("kzt4-007");
-    expect(formarUsuario("kzt4", "")).toBeNull();
+  it("falla si no encuentra un usuario libre", () => {
+    expect(() => generarUsuario("Ana", new Set(["ana-0000"]), () => [0, 0, 0, 0])).toThrow(/usuario libre/);
+  });
+
+  it("conserva el usuario que ya tiene y no repite entre participantes", () => {
+    const ocupados = new Set<string>();
+    const asignados = asignarUsuarios(
+      [
+        { id: "1", nombre: "Ana", usuario: "ana-1111" },
+        { id: "2", nombre: "Ana", usuario: null },
+        { id: "3", nombre: "Ana", usuario: null },
+      ],
+      ocupados,
+      tandas([1, 1, 1, 1], [2, 2, 2, 2], [2, 2, 2, 2], [3, 3, 3, 3])
+    );
+    expect(asignados.map((a) => a.usuario)).toEqual(["ana-1111", "ana-2222", "ana-3333"]);
+    expect(ocupados.has("ana-3333")).toBe(true);
   });
 
   it("distingue email de staff y usuario de pescador", () => {
-    expect(esUsuarioDePescador("kzt4-007")).toBe(true);
+    expect(esUsuarioDePescador("ana-4821")).toBe(true);
     expect(esUsuarioDePescador("ana@club.es")).toBe(false);
   });
 
   it("normaliza lo que teclea el pescador", () => {
-    expect(normalizarUsuario(" KZT4 - 007 ")).toBe("kzt4-007");
-  });
-});
-
-describe("planificarCredenciales", () => {
-  it("asigna usuario a cada pescador con plica única", () => {
-    const plan = planificarCredenciales("kzt4", [
-      { id: "1", nombre: "Ana", plica: "7" },
-      { id: "2", nombre: "Luis", plica: "12" },
-    ]);
-    expect(plan.errores).toEqual([]);
-    expect(plan.asignables.map((a) => a.usuario)).toEqual(["kzt4-007", "kzt4-012"]);
-  });
-
-  it("señala plicas vacías y repetidas (7 y 007 son la misma)", () => {
-    const plan = planificarCredenciales("kzt4", [
-      { id: "1", nombre: "Ana", plica: "7" },
-      { id: "2", nombre: "Luis", plica: "007" },
-      { id: "3", nombre: "Eva", plica: "" },
-      { id: "4", nombre: "Pío", plica: "3" },
-    ]);
-    expect(plan.asignables.map((a) => a.id)).toEqual(["4"]);
-    expect(plan.errores).toEqual([
-      "Eva: no tiene nº de plica",
-      "Plica 7 repetida: Ana, Luis",
-    ]);
+    expect(normalizarUsuario(" ANA - 4821 ")).toBe("ana-4821");
   });
 });
 
 describe("enlace del QR", () => {
   it("lleva las credenciales tras el # y se pueden leer de vuelta", () => {
-    const enlace = enlaceLoginConCredenciales("https://app.es/", "kzt4-007", "ab3k9x");
-    expect(enlace).toBe("https://app.es/login#u=kzt4-007&p=ab3k9x");
+    const enlace = enlaceLoginConCredenciales("https://app.es/", "ana-4821", "ab3k9x");
+    expect(enlace).toBe("https://app.es/login#u=ana-4821&p=ab3k9x");
     expect(leerCredencialesDeHash(new URL(enlace).hash)).toEqual({
-      usuario: "kzt4-007",
+      usuario: "ana-4821",
       password: "ab3k9x",
     });
   });
 
   it("ignora un # sin credenciales completas", () => {
     expect(leerCredencialesDeHash("")).toBeNull();
-    expect(leerCredencialesDeHash("#u=kzt4-007")).toBeNull();
+    expect(leerCredencialesDeHash("#u=ana-4821")).toBeNull();
   });
 });

@@ -1,15 +1,21 @@
+import { adminsAsignables, filtrarAdminIds } from "$lib/acceso";
+import { getUsers } from "$lib/db";
+import { asignarAdmin } from "$lib/queries/acceso";
 import { createCompetition, getCompetitionBySlug, listComunidadesAutonomas, listProvincias } from "$lib/queries/competitions";
+import { crearAdminDesdeFormulario } from "$lib/server/alta-admin";
 import { createCompetitionSchema, generateSlug } from "$lib/validations-competition";
 import { fail, redirect } from "@sveltejs/kit";
 
 export const load = async ({ locals }) => {
   if (!locals.session) throw redirect(302, "/login");
   if (locals.session.rol !== "super_admin") throw redirect(302, "/panel");
-  const [ccaa, provincias] = await Promise.all([
+  const [ccaa, provincias, usuarios] = await Promise.all([
     listComunidadesAutonomas(),
     listProvincias(),
+    getUsers(),
   ]);
   return {
+    admins: adminsAsignables(usuarios).map((u) => ({ id: u.id, nombre: u.nombre, email: u.email })),
     ccaa: ccaa.map((c) => ({ id: c.id, nombre: c.nombre })),
     provincias: provincias.map((p) => ({
       id: p.id,
@@ -20,7 +26,18 @@ export const load = async ({ locals }) => {
 };
 
 export const actions = {
-  default: async ({ request, locals }) => {
+  /** Crea un admin desde el popup del asistente; la página lo deja seleccionado. */
+  crearAdmin: async ({ request, locals }) => {
+    if (!locals.session || locals.session.rol !== "super_admin") {
+      throw redirect(302, "/panel");
+    }
+    const resultado = await crearAdminDesdeFormulario(await request.formData());
+    if (!resultado.ok) return fail(400, { errorAdmin: resultado.error });
+    const { id, nombre, email } = resultado.admin;
+    return { adminCreado: { id, nombre, email } };
+  },
+
+  crear: async ({ request, locals }) => {
     if (!locals.session || locals.session.rol !== "super_admin") {
       throw redirect(302, "/panel");
     }
@@ -93,7 +110,13 @@ export const actions = {
       });
     }
 
+    const adminIds = filtrarAdminIds(
+      form.getAll("adminIds").map(String),
+      await getUsers()
+    );
+
     const created = await createCompetition(parsed.data);
+    for (const adminId of adminIds) await asignarAdmin(created.id, adminId);
     throw redirect(302, `/panel/competiciones/${created.id}`);
   },
 };

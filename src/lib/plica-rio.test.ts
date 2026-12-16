@@ -45,36 +45,33 @@ describe("claves y hora", () => {
 });
 
 describe("leerMedida", () => {
-  it("lee enteros y decimales con coma o punto", () => {
+  it("lee centímetros enteros", () => {
     expect(leerMedida("23")).toBe(23);
-    expect(leerMedida("23,5")).toBe(23.5);
-    expect(leerMedida(" 23.5 ")).toBe(23.5);
+    expect(leerMedida(" 200 ")).toBe(200);
   });
 
-  it("rechaza entradas incompletas o fuera de rango", () => {
+  it("rechaza decimales, entradas vacías o fuera de rango", () => {
     expect(leerMedida("")).toBeNull();
-    expect(leerMedida("23,")).toBeNull();
-    expect(leerMedida("23,55")).toBeNull();
+    expect(leerMedida("23,5")).toBeNull();
+    expect(leerMedida("23.5")).toBeNull();
     expect(leerMedida("0")).toBeNull();
     expect(leerMedida("201")).toBeNull();
   });
 });
 
 describe("pulsarTecla", () => {
-  it("añade dígitos y una sola coma", () => {
-    expect(["2", "3", ",", "5"].reduce(pulsarTecla, "")).toBe("23,5");
-    expect(pulsarTecla("23,5", ",")).toBe("23,5");
-    expect(pulsarTecla("", ",")).toBe("");
+  it("añade dígitos e ignora la coma: las medidas son enteras", () => {
+    expect(["2", "3"].reduce(pulsarTecla, "")).toBe("23");
+    expect(pulsarTecla("23", ",")).toBe("23");
   });
 
-  it("limita a 3 enteros y 1 decimal", () => {
+  it("limita a 3 cifras", () => {
     expect(pulsarTecla("123", "4")).toBe("123");
-    expect(pulsarTecla("23,5", "6")).toBe("23,5");
   });
 
   it("sustituye un cero inicial, borra e ignora otras teclas", () => {
     expect(pulsarTecla("0", "7")).toBe("7");
-    expect(pulsarTecla("23,5", "⌫")).toBe("23,");
+    expect(pulsarTecla("23", "⌫")).toBe("2");
     expect(pulsarTecla("23", "x")).toBe("23");
   });
 });

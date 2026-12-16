@@ -5,18 +5,27 @@
 
   export let data: LayoutData;
 
+  // «Capturas» y «Plica en el río» no salen en el panel: las capturas se revisan
+  // y corrigen en «Plicas», y la plica del río es la de los pescadores.
+  const esAdmin = data.session.rol === "admin" || data.session.rol === "super_admin";
   const tabs = [
-    { href: "", label: "Dashboard" },
-    { href: "participantes", label: "Participantes" },
-    { href: "capturas", label: "Capturas" },
-    { href: "rio", label: "Plica en el río" },
-    { href: "clasificacion", label: "Clasificación" },
-    { href: "resultados", label: "Resultados" },
-  ];
+    { href: "", label: "Dashboard", soloAdmin: false },
+    { href: "participantes", label: "Participantes", soloAdmin: false },
+    { href: "lotes", label: "Lotes", soloAdmin: true },
+    { href: "plicas", label: "Plicas", soloAdmin: true },
+    { href: "clasificacion", label: "Clasificación", soloAdmin: false },
+    { href: "resultados", label: "Resultados", soloAdmin: false },
+    { href: "accesos", label: "Accesos de pescadores", soloAdmin: true },
+    { href: "admin", label: "Administración", soloAdmin: true },
+  ].filter((t) => esAdmin || !t.soloAdmin);
 
-  if (data.session.rol === "admin" || data.session.rol === "super_admin") {
-    tabs.push({ href: "accesos", label: "Accesos de pescadores" });
-    tabs.push({ href: "admin", label: "Administración" });
+  $: base = `/panel/competiciones/${data.competition.id}`;
+
+  /** Pestaña activa: el Dashboard solo en su ruta; las demás también en sus subpáginas. */
+  function esActiva(href: string, pathname: string): boolean {
+    const ruta = pathname.replace(/\/$/, "");
+    if (href === "") return ruta === base;
+    return ruta === `${base}/${href}` || ruta.startsWith(`${base}/${href}/`);
   }
 </script>
 
@@ -49,11 +58,15 @@
         </a>
       </div>
     </div>
-    <nav class="max-w-7xl mx-auto px-4 pb-3 flex flex-wrap gap-2">
+    <nav aria-label="Secciones de la competición" class="max-w-7xl mx-auto px-4 flex gap-1 overflow-x-auto">
       {#each tabs as tab}
+        {@const activa = esActiva(tab.href, $page.url.pathname)}
         <a
-          href={`/panel/competiciones/${data.competition.id}/${tab.href}`}
-          class="rounded-md border border-input bg-background px-3 py-1.5 text-sm hover:bg-muted"
+          href={`${base}/${tab.href}`}
+          aria-current={activa ? "page" : undefined}
+          class="whitespace-nowrap border-b-2 px-3 py-2 text-sm transition-colors {activa
+            ? 'border-primary font-semibold text-foreground'
+            : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'}"
         >
           {tab.label}
         </a>

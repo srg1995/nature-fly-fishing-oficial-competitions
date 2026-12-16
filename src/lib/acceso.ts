@@ -72,3 +72,25 @@ export function sesionPescadorVigente(
 export function filtroCompeticionesDeSesion(session: JwtPayload): { adminUserId?: string } {
   return esSuperAdmin(session) ? {} : { adminUserId: session.sub };
 }
+
+/** Roles de staff que cuentan como admin (organizador y juez son roles antiguos ya fusionados). */
+const ROLES_ADMIN = ["admin", "organizador", "juez"];
+
+export interface UsuarioConRol {
+  id: string;
+  rol: string;
+}
+
+/** Usuarios que se pueden asignar como admins de una competición. */
+export function adminsAsignables<T extends UsuarioConRol>(usuarios: T[]): T[] {
+  return usuarios.filter((u) => ROLES_ADMIN.includes(u.rol));
+}
+
+/**
+ * Se queda con los ids pedidos que son admins de verdad, sin repetir.
+ * Evita asignar a un superadmin, a un id inventado o dos veces al mismo.
+ */
+export function filtrarAdminIds(pedidos: string[], usuarios: UsuarioConRol[]): string[] {
+  const validos = new Set(adminsAsignables(usuarios).map((u) => u.id));
+  return [...new Set(pedidos)].filter((id) => validos.has(id));
+}

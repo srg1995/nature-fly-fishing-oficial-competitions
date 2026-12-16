@@ -85,8 +85,9 @@ describe("generateSlug", () => {
     );
   });
 
-  it("devuelve un valor por defecto si queda vacío", () => {
-    expect(generateSlug("¡¡¡")).toBe("competicion");
+  it("queda vacío si no hay nombre ni edición útiles", () => {
+    expect(generateSlug("")).toBe("");
+    expect(generateSlug("¡¡¡")).toBe("");
   });
 });
 

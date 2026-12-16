@@ -19,11 +19,17 @@ export async function getParticipantes(
 ): Promise<Participante[]> {
   const { rows } = await sql`
     SELECT
-      id, nombre, plica, club, tramo, rio,
-      created_at AS "createdAt", updated_at AS "updatedAt"
-    FROM participantes
-    WHERE competition_id = ${competitionId}
-    ORDER BY nombre ASC
+      p.id, p.nombre, p.apellidos, p.dni, p.numero_licencia AS "numeroLicencia",
+      p.numero_federativa AS "numeroFederativa",
+      to_char(p.fecha_nacimiento, 'YYYY-MM-DD') AS "fechaNacimiento",
+      p.provincia_id AS "provinciaId", pr.nombre AS "provincia", ca.nombre AS "comunidadAutonoma",
+      p.plica, p.usuario, p.password_visible AS "password", p.lote_id AS "loteId", p.club, p.tramo, p.rio,
+      p.created_at AS "createdAt", p.updated_at AS "updatedAt"
+    FROM participantes p
+    LEFT JOIN provincias pr ON pr.id = p.provincia_id
+    LEFT JOIN comunidades_autonomas ca ON ca.id = pr.comunidad_autonoma_id
+    WHERE p.competition_id = ${competitionId}
+    ORDER BY length(p.plica), p.plica, p.nombre
   `;
   return rows as Participante[];
 }
@@ -34,7 +40,10 @@ export async function getParticipanteById(
 ): Promise<Participante | null> {
   const { rows } = await sql`
     SELECT
-      id, nombre, plica, club, tramo, rio,
+      id, nombre, apellidos, dni, numero_licencia AS "numeroLicencia",
+      numero_federativa AS "numeroFederativa",
+      to_char(fecha_nacimiento, 'YYYY-MM-DD') AS "fechaNacimiento",
+      plica, club, tramo, rio,
       created_at AS "createdAt", updated_at AS "updatedAt"
     FROM participantes
     WHERE id = ${id} AND competition_id = ${competitionId}
@@ -47,10 +56,21 @@ export async function createParticipante(
   data: Omit<Participante, "id" | "createdAt" | "updatedAt">
 ): Promise<Participante> {
   const { rows } = await sql`
-    INSERT INTO participantes (competition_id, nombre, plica, club, tramo, rio)
-    VALUES (${competitionId}, ${data.nombre}, ${data.plica}, ${data.club}, ${data.tramo}, ${data.rio})
+    INSERT INTO participantes (
+      competition_id, nombre, apellidos, dni, numero_licencia, numero_federativa,
+      fecha_nacimiento, provincia_id, plica, club, tramo, rio
+    )
+    VALUES (
+      ${competitionId}, ${data.nombre}, ${data.apellidos ?? ""}, ${data.dni ?? null},
+      ${data.numeroLicencia ?? ""}, ${data.numeroFederativa ?? ""}, ${data.fechaNacimiento ?? null},
+      ${data.provinciaId ?? null},
+      ${data.plica}, ${data.club}, ${data.tramo}, ${data.rio}
+    )
     RETURNING
-      id, nombre, plica, club, tramo, rio,
+      id, nombre, apellidos, dni, numero_licencia AS "numeroLicencia",
+      numero_federativa AS "numeroFederativa",
+      to_char(fecha_nacimiento, 'YYYY-MM-DD') AS "fechaNacimiento",
+      plica, club, tramo, rio,
       created_at AS "createdAt", updated_at AS "updatedAt"
   `;
   return rows[0] as Participante;
@@ -72,7 +92,10 @@ export async function updateParticipante(
       updated_at = NOW()
     WHERE id = ${id} AND competition_id = ${competitionId}
     RETURNING
-      id, nombre, plica, club, tramo, rio,
+      id, nombre, apellidos, dni, numero_licencia AS "numeroLicencia",
+      numero_federativa AS "numeroFederativa",
+      to_char(fecha_nacimiento, 'YYYY-MM-DD') AS "fechaNacimiento",
+      plica, club, tramo, rio,
       created_at AS "createdAt", updated_at AS "updatedAt"
   `;
   return (rows[0] as Participante) ?? null;
@@ -209,7 +232,9 @@ export async function createCatchesFromPlica(
 export async function createCatchesFromRio(
   competitionId: string,
   capturas: { uid: string; pescadorId: string; manga: number; longitudCm: number; hora: string | null }[],
-  juezId: string | null
+  juezId: string | null,
+  /** Tramo de la manga según el lote; si no se da, el del participante. */
+  tramo: string | null = null
 ): Promise<number> {
   if (capturas.length === 0) return 0;
   // Literales de array de Postgres: los valores ya vienen validados
@@ -220,7 +245,7 @@ export async function createCatchesFromRio(
     INSERT INTO catch_records
       (competition_id, pescador_id, manga, tramo, rio, longitud_cm, puntos, valida, hora, observaciones, juez_id, client_uid)
     SELECT
-      ${competitionId}, p.id, m.manga, p.tramo, p.rio, m.longitud, m.puntos, true, m.hora, '', ${juezId}, m.uid
+      ${competitionId}, p.id, m.manga, COALESCE(${tramo}::text, p.tramo), p.rio, m.longitud, m.puntos, true, m.hora, '', ${juezId}, m.uid
     FROM unnest(
       ${arr(capturas.map((c) => c.uid))}::uuid[],
       ${arr(capturas.map((c) => c.pescadorId))}::uuid[],

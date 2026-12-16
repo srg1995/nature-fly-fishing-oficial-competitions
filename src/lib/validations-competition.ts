@@ -73,7 +73,7 @@ const baseFields = {
   organizador: z.string().max(200).default(""),
   organizadorUserId: z.string().uuid().nullable().default(null),
   totalMangas: z.number().int().min(1).max(10).default(4),
-  minimaLongitud: z.number().min(1).max(100).default(19),
+  minimaLongitud: z.number().int("La talla mínima es en centímetros enteros").min(1).max(100).default(19),
   rios: z.array(z.string().max(100)).default([]),
   tramos: z.array(z.string().max(100)).default([]),
   descripcion: z.string().max(4000).default(""),
@@ -146,5 +146,5 @@ export function generateSlug(nombre: string, edicion?: string): string {
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-  return base || "competicion";
+  return base;
 }
