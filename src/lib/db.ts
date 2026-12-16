@@ -162,6 +162,80 @@ export async function createCatch(
   return rows[0] as CatchRecord;
 }
 
+/**
+ * Inserta todas las capturas de una plica en una sola sentencia
+ * (todo o nada), con los puntos calculados en el servidor.
+ */
+export async function createCatchesFromPlica(
+  competitionId: string,
+  data: {
+    pescadorId: string;
+    manga: number;
+    tramo: string;
+    rio: string;
+    longitudes: number[];
+    observaciones: string;
+    juezId: string | null;
+  }
+): Promise<CatchRecord[]> {
+  if (data.longitudes.length === 0) return [];
+  const puntos = data.longitudes.map((l) => Math.round(calcularPuntos(l)));
+  // Literales de array de Postgres ("{23.5,31}"): solo contienen números
+  const longitudesPg = `{${data.longitudes.join(",")}}`;
+  const puntosPg = `{${puntos.join(",")}}`;
+  const { rows } = await sql`
+    INSERT INTO catch_records
+      (competition_id, pescador_id, manga, tramo, rio, longitud_cm, puntos, valida, observaciones, juez_id)
+    SELECT
+      ${competitionId}, ${data.pescadorId}, ${data.manga}, ${data.tramo}, ${data.rio},
+      m.longitud, m.puntos, true, ${data.observaciones}, ${data.juezId}
+    FROM unnest(${longitudesPg}::numeric[], ${puntosPg}::int[]) AS m(longitud, puntos)
+    RETURNING
+      id, pescador_id AS "pescadorId", session_id AS "sessionId",
+      manga, tramo, rio,
+      longitud_cm AS "longitudCm", puntos, valida,
+      hora::text AS hora, observaciones,
+      juez_id AS "juezId",
+      created_at AS "createdAt", updated_at AS "updatedAt"
+  `;
+  return rows as CatchRecord[];
+}
+
+/**
+ * Guarda las capturas enviadas desde la plica digital del río.
+ * Idempotente: una captura con un `client_uid` ya guardado se ignora.
+ * El río y el tramo se toman del participante. Devuelve cuántas eran nuevas.
+ */
+export async function createCatchesFromRio(
+  competitionId: string,
+  capturas: { uid: string; pescadorId: string; manga: number; longitudCm: number; hora: string | null }[],
+  juezId: string | null
+): Promise<number> {
+  if (capturas.length === 0) return 0;
+  // Literales de array de Postgres: los valores ya vienen validados
+  // (uuid, enteros, números y HH:MM), así que no contienen comas ni comillas.
+  const arr = (valores: (string | number | null)[]) =>
+    `{${valores.map((v) => (v === null ? "NULL" : String(v))).join(",")}}`;
+  const { rows } = await sql`
+    INSERT INTO catch_records
+      (competition_id, pescador_id, manga, tramo, rio, longitud_cm, puntos, valida, hora, observaciones, juez_id, client_uid)
+    SELECT
+      ${competitionId}, p.id, m.manga, p.tramo, p.rio, m.longitud, m.puntos, true, m.hora, '', ${juezId}, m.uid
+    FROM unnest(
+      ${arr(capturas.map((c) => c.uid))}::uuid[],
+      ${arr(capturas.map((c) => c.pescadorId))}::uuid[],
+      ${arr(capturas.map((c) => c.manga))}::int[],
+      ${arr(capturas.map((c) => c.longitudCm))}::numeric[],
+      ${arr(capturas.map((c) => Math.round(calcularPuntos(c.longitudCm))))}::int[],
+      ${arr(capturas.map((c) => c.hora))}::time[]
+    ) AS m(uid, pescador_id, manga, longitud, puntos, hora)
+    JOIN participantes p ON p.id = m.pescador_id AND p.competition_id = ${competitionId}
+    ON CONFLICT (client_uid) DO NOTHING
+    RETURNING id
+  `;
+  return rows.length;
+}
+
 export async function updateCatch(
   competitionId: string,
   id: string,

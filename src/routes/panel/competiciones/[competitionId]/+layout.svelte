@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from "$app/stores";
   import ThemeToggle from "$lib/components/layout/ThemeToggle.svelte";
   import type { LayoutData } from "./$types";
 
@@ -8,6 +9,7 @@
     { href: "", label: "Dashboard" },
     { href: "participantes", label: "Participantes" },
     { href: "capturas", label: "Capturas" },
+    { href: "rio", label: "Plica en el río" },
     { href: "clasificacion", label: "Clasificación" },
     { href: "resultados", label: "Resultados" },
   ];
@@ -18,6 +20,20 @@
 </script>
 
 <div class="min-h-screen bg-background">
+  {#if $page.url.pathname.endsWith("/rio")}
+  <!-- Plica en el río: cabecera mínima, pensada para el móvil -->
+  <header class="border-b bg-card">
+    <div class="mx-auto flex max-w-md items-center justify-between gap-2 px-4 py-2">
+      <a href={`/panel/competiciones/${data.competition.id}`} class="truncate text-sm font-semibold">
+        ← {data.competition.nombre}
+      </a>
+      <ThemeToggle />
+    </div>
+  </header>
+  <main class="mx-auto max-w-md p-3">
+    <slot />
+  </main>
+  {:else}
   <header class="border-b bg-card">
     <div class="max-w-7xl mx-auto p-4 flex items-center justify-between gap-4">
       <div>
@@ -46,4 +62,5 @@
   <main class="max-w-7xl mx-auto p-6">
     <slot />
   </main>
+  {/if}
 </div>

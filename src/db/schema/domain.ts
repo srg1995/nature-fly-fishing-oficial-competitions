@@ -10,6 +10,7 @@ import {
   time,
   jsonb,
   index,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { competitions } from "./competitions";
@@ -107,6 +108,8 @@ export const catchRecords = pgTable(
     hora: time("hora"),
     observaciones: text("observaciones").notNull().default(""),
     juezId: uuid("juez_id").references(() => users.id, { onDelete: "set null" }),
+    // Generado en el móvil (plica digital): evita duplicados al reenviar
+    clientUid: uuid("client_uid"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -115,6 +118,7 @@ export const catchRecords = pgTable(
       .notNull(),
   },
   (table) => ({
+    clientUidUnique: uniqueIndex("catch_records_client_uid_key").on(table.clientUid),
     competitionIdx: index("catch_records_competition_id_idx").on(
       table.competitionId
     ),

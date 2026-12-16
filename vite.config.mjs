@@ -47,6 +47,8 @@ export default defineConfig(({ mode }) => {
         include: [
           "src/hooks.server.ts",
           "src/lib/puntuacion.ts",
+          "src/lib/plica.ts",
+          "src/lib/plica-rio.ts",
           "src/lib/utils.ts",
           "src/lib/auth-server.ts",
           "src/lib/auth-competition.ts",

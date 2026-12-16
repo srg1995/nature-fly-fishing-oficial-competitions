@@ -1,0 +1,17 @@
+{
+  "name": "Nature Fly Fishing · Competiciones",
+  "short_name": "Plicas",
+  "description": "Registro de capturas de competiciones de pesca a mosca, también sin cobertura.",
+  "lang": "es",
+  "start_url": "/panel/competiciones",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#0369a1",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

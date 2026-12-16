@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#0369a1"/>
+  <!-- Trucha estilizada -->
+  <path d="M96 256c40-70 130-104 214-88 34 7 64 22 88 42l60-42v176l-60-42c-24 20-54 35-88 42-84 16-174-18-214-88z" fill="#fff"/>
+  <circle cx="176" cy="240" r="14" fill="#0369a1"/>
+  <g fill="#0369a1" opacity=".55">
+    <circle cx="250" cy="226" r="8"/><circle cx="290" cy="262" r="8"/><circle cx="330" cy="232" r="8"/><circle cx="246" cy="282" r="8"/>
+  </g>
+</svg>
