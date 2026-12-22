@@ -48,6 +48,13 @@ export type EstadoCompeticion =
   | "finalizada"
   | "archivada";
 
+/** Punto de un tramo y de su aparcamiento: «lat,lng» o un enlace de Google Maps. */
+export interface TramoMapa {
+  nombre: string;
+  tramo: string | null;
+  aparcamiento: string | null;
+}
+
 export interface Competition {
   id: string;
   slug: string;
@@ -72,6 +79,8 @@ export interface Competition {
   minimaLongitud: number;
   rios: string[];
   tramos: string[];
+  mapaUrl: string | null;
+  tramosMapa: TramoMapa[];
   descripcion: string;
   createdAt: Date;
   updatedAt: Date;

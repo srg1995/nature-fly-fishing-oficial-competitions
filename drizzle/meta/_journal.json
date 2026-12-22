@@ -106,6 +106,13 @@
       "when": 1713657600015,
       "tag": "0015_plica_finalizaciones",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1713657600019,
+      "tag": "0019_mapa_tramos",
+      "breakpoints": true
     }
   ]
 }

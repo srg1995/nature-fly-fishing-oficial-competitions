@@ -1,8 +1,12 @@
 <script lang="ts">
   import { estadoLabel, formatRange, nivelLabel } from "$lib/public-competitions";
+  import EnlacesTramo from "$lib/components/ui/EnlacesTramo.svelte";
+  import { puntoDeTramo, urlEmbebida } from "$lib/mapas";
   import type { PageData } from "./$types";
 
   export let data: PageData;
+
+  $: mapaEmbebido = urlEmbebida(data.competition.mapaUrl);
 </script>
 
 <div class="min-h-screen bg-background">
@@ -71,31 +75,55 @@
       </div>
     {/if}
 
-    {#if data.competition.rios.length > 0 || data.competition.tramos.length > 0}
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {#if data.competition.rios.length > 0}
-          <div class="rounded-xl border border-border bg-card p-5">
-            <h2 class="font-semibold mb-2">Ríos</h2>
-            <div class="flex flex-wrap gap-2">
-              {#each data.competition.rios as rio}
-                <span class="inline-flex rounded-full border border-border px-2 py-0.5 text-xs">
-                  {rio}
-                </span>
-              {/each}
-            </div>
-          </div>
-        {/if}
-        {#if data.competition.tramos.length > 0}
-          <div class="rounded-xl border border-border bg-card p-5">
-            <h2 class="font-semibold mb-2">Tramos</h2>
-            <div class="flex flex-wrap gap-2">
-              {#each data.competition.tramos as tramo}
-                <span class="inline-flex rounded-full border border-border px-2 py-0.5 text-xs">
-                  {tramo}
-                </span>
-              {/each}
-            </div>
-          </div>
+    {#if data.competition.rios.length > 0}
+      <div class="rounded-xl border border-border bg-card p-5">
+        <h2 class="font-semibold mb-2">Ríos</h2>
+        <div class="flex flex-wrap gap-2">
+          {#each data.competition.rios as rio}
+            <span class="inline-flex rounded-full border border-border px-2 py-0.5 text-xs">
+              {rio}
+            </span>
+          {/each}
+        </div>
+      </div>
+    {/if}
+
+    {#if data.competition.tramos.length > 0}
+      <div class="rounded-xl border border-border bg-card p-5">
+        <h2 class="font-semibold mb-2">Tramos</h2>
+        <ul class="divide-y divide-border">
+          {#each data.competition.tramos as nombre}
+            {@const punto = puntoDeTramo(data.competition.tramosMapa, nombre)}
+            <li class="flex flex-wrap items-center justify-between gap-2 py-2.5">
+              <span class="font-medium">{nombre}</span>
+              {#if punto}<EnlacesTramo tramo={punto} />{/if}
+            </li>
+          {/each}
+        </ul>
+      </div>
+    {/if}
+
+    {#if data.competition.mapaUrl}
+      <div class="rounded-xl border border-border bg-card p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-semibold">Mapa</h2>
+          <a
+            href={data.competition.mapaUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-sm text-primary hover:underline"
+          >
+            Abrir en Google Maps
+          </a>
+        </div>
+        {#if mapaEmbebido}
+          <iframe
+            src={mapaEmbebido}
+            title="Mapa de {data.competition.nombre}"
+            loading="lazy"
+            referrerpolicy="no-referrer"
+            class="h-[420px] w-full rounded-lg border border-border"
+          ></iframe>
         {/if}
       </div>
     {/if}

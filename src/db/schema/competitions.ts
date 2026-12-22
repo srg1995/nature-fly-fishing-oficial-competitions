@@ -6,6 +6,7 @@ import {
   integer,
   numeric,
   text,
+  jsonb,
   date,
   pgEnum,
   index,
@@ -15,7 +16,7 @@ import {
 import { sql } from "drizzle-orm";
 import { comunidadesAutonomas, provincias } from "./geography";
 import { users } from "./users";
-import type { ModalidadCompeticion } from "@/types";
+import type { ModalidadCompeticion, TramoMapa } from "@/types";
 
 export const nivelCompeticionEnum = pgEnum("nivel_competicion", [
   "nacional",
@@ -79,6 +80,10 @@ export const competitions = pgTable(
       .array()
       .notNull()
       .default(sql`ARRAY[]::text[]`),
+    /** Mapa general de la competición (Google Maps o My Maps). */
+    mapaUrl: text("mapa_url"),
+    /** Punto y aparcamiento de los tramos, por nombre. */
+    tramosMapa: jsonb("tramos_mapa").$type<TramoMapa[]>().notNull().default([]),
     descripcion: text("descripcion").notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()

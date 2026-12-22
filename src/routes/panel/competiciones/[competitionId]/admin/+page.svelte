@@ -1,20 +1,54 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
+  import Alert from "$lib/components/ui/Alert.svelte";
+  import EditorTramos from "$lib/components/ui/EditorTramos.svelte";
   import { formatDate } from "$lib/utils";
+  import { untrack } from "svelte";
   import type { ActionData, PageData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
+
+  // Copia editable: se refresca con lo guardado al enviar el formulario.
+  let mapaUrl = $state(untrack(() => data.mapaUrl ?? ""));
+  let tramosMapa = $state(untrack(() => data.tramosMapa));
 </script>
 
 <div class="space-y-6">
   <div>
     <h2 class="text-2xl font-bold">Administración</h2>
-    <p class="text-sm text-muted-foreground">Admins de la competición y auditoría.</p>
+    <p class="text-sm text-muted-foreground">Mapa y tramos, admins de la competición y auditoría.</p>
   </div>
 
   {#if form && "error" in form && form.error}
     <div class="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{form.error}</div>
   {/if}
+
+  {#if form && "mapaGuardado" in form}
+    <Alert kind="success" message="Mapa y tramos guardados." />
+  {/if}
+
+  <form
+    method="POST"
+    action="?/guardarMapa"
+    use:enhance={() =>
+      async ({ result, update }) => {
+        await update({ reset: false });
+        if (result.type !== "success") return;
+        mapaUrl = data.mapaUrl ?? "";
+        tramosMapa = data.tramosMapa;
+      }}
+    class="rounded-xl border bg-card"
+  >
+    <div class="px-4 py-3 border-b"><h3 class="font-semibold">Mapa y tramos</h3></div>
+    <div class="space-y-4 p-4">
+      <EditorTramos bind:mapaUrl bind:tramos={tramosMapa} />
+      <input type="hidden" name="mapaUrl" value={mapaUrl} />
+      <input type="hidden" name="tramosMapa" value={JSON.stringify(tramosMapa)} />
+      <button class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
+        Guardar mapa y tramos
+      </button>
+    </div>
+  </form>
 
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
     <div class="rounded-xl border bg-card overflow-hidden">

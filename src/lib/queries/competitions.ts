@@ -38,6 +38,8 @@ function rowToCompetition(row: typeof competitions.$inferSelect): Competition {
     minimaLongitud: Number(row.minimaLongitud),
     rios: row.rios,
     tramos: row.tramos,
+    mapaUrl: row.mapaUrl,
+    tramosMapa: row.tramosMapa,
     descripcion: row.descripcion,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -152,6 +154,8 @@ export async function createCompetition(
       minimaLongitud: String(input.minimaLongitud),
       rios: input.rios,
       tramos: input.tramos,
+      mapaUrl: input.mapaUrl,
+      tramosMapa: input.tramosMapa,
       descripcion: input.descripcion,
     })
     .returning();
@@ -177,6 +181,8 @@ export async function updateCompetition(
   if (input.minimaLongitud !== undefined) patch.minimaLongitud = String(input.minimaLongitud);
   if (input.rios !== undefined) patch.rios = input.rios;
   if (input.tramos !== undefined) patch.tramos = input.tramos;
+  if (input.mapaUrl !== undefined) patch.mapaUrl = input.mapaUrl;
+  if (input.tramosMapa !== undefined) patch.tramosMapa = input.tramosMapa;
   if (input.descripcion !== undefined) patch.descripcion = input.descripcion;
 
   const [row] = await db

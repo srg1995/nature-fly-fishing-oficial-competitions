@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ModalidadCompeticion, NivelCompeticion } from "@/types";
+import { mapaUrlSchema, tramosMapaSchema } from "./mapas";
 
 /** Modalidades de competición, en el orden en que se muestran. */
 export const MODALIDADES_COMPETICION = [
@@ -76,6 +77,8 @@ const baseFields = {
   minimaLongitud: z.number().int("La talla mínima es en centímetros enteros").min(1).max(100).default(19),
   rios: z.array(z.string().max(100)).default([]),
   tramos: z.array(z.string().max(100)).default([]),
+  mapaUrl: mapaUrlSchema,
+  tramosMapa: tramosMapaSchema.default([]),
   descripcion: z.string().max(4000).default(""),
 };
 
@@ -131,6 +134,8 @@ export const updateCompetitionSchema = z.object({
   minimaLongitud: baseFields.minimaLongitud.optional(),
   rios: baseFields.rios.optional(),
   tramos: baseFields.tramos.optional(),
+  mapaUrl: baseFields.mapaUrl.optional(),
+  tramosMapa: tramosMapaSchema.optional(),
   descripcion: baseFields.descripcion.optional(),
 });
 

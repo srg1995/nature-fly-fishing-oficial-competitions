@@ -57,6 +57,7 @@ export default defineConfig(({ mode }) => {
           "src/lib/participante.ts",
           "src/lib/plicas-manga.ts",
           "src/lib/lotes.ts",
+          "src/lib/mapas.ts",
           "src/lib/lotes-excel.ts",
           "src/lib/publicacion-mangas.ts",
           "src/lib/plica-pescador.ts",
