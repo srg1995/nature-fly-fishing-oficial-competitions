@@ -7,10 +7,10 @@ import type { Competition, UserRole } from "@/types";
 /**
  * Authorization helpers for competition-scoped endpoints.
  *
- * NOTE: until the `user_competition_roles` pivot table lands, per-competition
- * membership is not enforced — any logged-in user with the required platform
- * role can access any competition by URL. This is a known temporary
- * over-permission; see TODO-SECURITY.md.
+ * Que un admin gestione la competición (tabla `competition_admins`) se
+ * comprueba en `hooks.server.ts` para todas las rutas
+ * `/panel/competiciones/[id]` y `/api/competiciones/[id]`. Aquí solo se
+ * comprueba el rol.
  */
 
 export class HttpError extends Error {
@@ -61,10 +61,15 @@ export async function requireCompetitionRole(
   const safeSession = requireAnySession(session);
   const competition = await loadCompetition(competitionId);
 
-  if (safeSession.rol === "super_admin") {
+  const rol = safeSession.rol;
+  if (rol === "super_admin") {
     return { session: safeSession, competition };
   }
-  if (allowed.length > 0 && !allowed.includes(safeSession.rol)) {
+  // Los pescadores no usan estas rutas: su acceso va por las rutas del pescador.
+  if (rol === "pescador") {
+    throw new HttpError(403, "Permisos insuficientes");
+  }
+  if (allowed.length > 0 && !allowed.includes(rol)) {
     throw new HttpError(403, "Permisos insuficientes");
   }
   return { session: safeSession, competition };

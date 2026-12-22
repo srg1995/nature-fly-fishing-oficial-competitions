@@ -1,21 +1,12 @@
-import { HttpError, requireAnySession, toJsonResponse } from "$lib/auth-competition";
-import type { JwtPayload } from "$lib/auth-server";
+import { requireSuperAdmin, toJsonResponse } from "$lib/auth-competition";
 import { createUser, getUsers } from "$lib/db";
 import { createUserSchema } from "$lib/validations";
 import bcrypt from "bcryptjs";
 import type { RequestHandler } from "./$types";
 
-function requireUserAdmin(session: JwtPayload | null): JwtPayload {
-  const safe = requireAnySession(session);
-  if (safe.rol !== "admin" && safe.rol !== "super_admin") {
-    throw new HttpError(403, "Permisos insuficientes");
-  }
-  return safe;
-}
-
 export const GET: RequestHandler = async ({ locals }) => {
   try {
-    requireUserAdmin(locals.session);
+    requireSuperAdmin(locals.session);
     return Response.json({ data: await getUsers() });
   } catch (error) {
     return toJsonResponse(error);
@@ -24,7 +15,7 @@ export const GET: RequestHandler = async ({ locals }) => {
 
 export const POST: RequestHandler = async ({ request, locals }) => {
   try {
-    requireUserAdmin(locals.session);
+    requireSuperAdmin(locals.session);
     const parsed = createUserSchema.safeParse(await request.json());
     if (!parsed.success) {
       return Response.json(

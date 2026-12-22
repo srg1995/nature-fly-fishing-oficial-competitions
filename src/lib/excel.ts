@@ -1,7 +1,9 @@
+import { textoTallas, type FilaClasificacion } from "./clasificacion-detalle";
 import * as XLSX from "xlsx";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import type { PescadorStats, CatchRecord, MangaStats } from "@/types";
+import type { PescadorStats, CatchRecord, MangaStats, NivelCompeticion } from "@/types";
+import { MAX_TITULARES, campoTerritorio, territorioObligatorio, usaTitulares } from "./territorio";
 
 interface CatchWithPescador extends CatchRecord {
   nombre: string;
@@ -33,12 +35,42 @@ function applyHeaderStyle(ws: XLSX.WorkSheet, headerRow: number, colCount: numbe
 
 // ─── Export ───────────────────────────────────────────────────────────────────
 
+/**
+ * Hoja «Clasificación»: una fila por pescador y, debajo, una por cada manga
+ * que ha pescado con su tramo, tallas, puesto, capturas, puntos y mayor pieza.
+ */
+export function hojaClasificacionDetallada(filas: readonly FilaClasificacion[]): XLSX.WorkSheet {
+  const cabecera = [
+    "Pos", "Pescador", "AC", "Territorio", "Manga / tramo", "Tallas",
+    "Σ puestos / puesto", "Mejor puesto", "Capturas", "Puntos", "Mayor (cm)",
+  ];
+  const datos: (string | number)[][] = [cabecera];
+  for (const f of filas) {
+    datos.push([
+      f.posicion, `${f.nombre} (${f.plica})`, f.altaCompeticion ? "AC" : "", f.territorio, "", "",
+      f.sumaPuestos, f.mejorPuesto ?? "", f.capturas, f.puntos, f.mayor,
+    ]);
+    for (const m of f.mangas) {
+      datos.push([
+        "", "", "", "", `Manga ${m.manga} · Tramo ${m.tramo}`, textoTallas(m),
+        m.puesto, "", m.capturas, m.puntos, m.mayor,
+      ]);
+    }
+  }
+  const ws = XLSX.utils.aoa_to_sheet(datos);
+  autoFitColumns(ws, datos.map((fila) => fila.map(String)));
+  applyHeaderStyle(ws, 0, cabecera.length);
+  return ws;
+}
+
 export function generarExcelResultados(
   clasificacion: PescadorStats[],
   mangaStats: MangaStats[],
-  capturas: CatchWithPescador[]
+  capturas: CatchWithPescador[],
+  detalle?: readonly FilaClasificacion[]
 ): Blob {
   const wb = XLSX.utils.book_new();
+  if (detalle) XLSX.utils.book_append_sheet(wb, hojaClasificacionDetallada(detalle), "Clasificación");
 
   // Propiedades del libro con información de FEPYC
   wb.Props = {
@@ -190,27 +222,140 @@ export function getExcelFilename(): string {
 
 export interface ImportedParticipanteRow {
   nombre: string;
-  plica: string;
-  club: string;
-  tramo: string;
-  rio: string;
+  apellidos: string;
+  dni: string;
+  numeroLicencia: string;
+  numeroFederativa: string;
+  /** Tal cual viene de Excel (texto, número de serie o Date): se valida al dar de alta. */
+  fechaNacimiento: unknown;
+  /** Nombre de la provincia (sociales, provinciales y autonómicas); se busca al dar de alta. */
+  provincia: string;
+  /** Nombre de la comunidad autónoma (nacionales y open); se busca al dar de alta. */
+  comunidad: string;
+  /** Pescador de alta competición (AC): «Sí», «X», «AC»… en su columna. */
+  altaCompeticion: boolean;
+  /** Titular de su comunidad (nacionales): «Sí», «X»… en su columna. */
+  titular: boolean;
 }
 
+/** Cabecera sin tildes, mayúsculas, espacios ni símbolos: "Nº de licencia" → "ndelicencia". */
+function claveCabecera(cabecera: string): string {
+  return cabecera
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]/g, "");
+}
+
+const CABECERAS: Record<keyof ImportedParticipanteRow, string[]> = {
+  nombre: ["nombre"],
+  apellidos: ["apellidos", "apellido"],
+  dni: ["dni", "nie", "dninie", "documento"],
+  numeroLicencia: ["licencia", "nlicencia", "ndelicencia", "numerolicencia", "numerodelicencia"],
+  numeroFederativa: ["federativa", "nfederativa", "ndefederativa", "numerofederativa", "numerodefederativa"],
+  fechaNacimiento: ["nacimiento", "fechanacimiento", "fechadenacimiento"],
+  provincia: ["provincia"],
+  comunidad: ["comunidad", "comunidadautonoma", "ccaa"],
+  altaCompeticion: ["altacompeticion", "altacompeticionac", "ac"],
+  titular: ["titular", "titularsa", "sa"],
+};
+
+/** «Sí», «si», «X», «AC», «1» o «true» marcan la casilla; vacío o «No», no. */
+export function leerSiNo(valor: unknown): boolean {
+  if (typeof valor === "boolean") return valor;
+  const t = claveCabecera(String(valor ?? ""));
+  return ["si", "s", "x", "ac", "1", "true", "yes"].includes(t);
+}
+
+/**
+ * Lee la primera hoja del Excel de participantes. Columnas: Nombre,
+ * Apellidos, DNI, Nº de licencia, Nº de federativa, Fecha de nacimiento y
+ * Provincia o Comunidad (según el nivel), sin importar mayúsculas, tildes ni espacios.
+ */
 export function parseParticipantesFromExcel(buffer: ArrayBuffer): ImportedParticipanteRow[] {
-  const wb = XLSX.read(buffer, { type: "array" });
+  const wb = XLSX.read(buffer, { type: "array", cellDates: true });
   const ws = wb.Sheets[wb.SheetNames[0]];
   if (!ws) throw new Error("El archivo Excel no contiene hojas");
 
-  const rows = XLSX.utils.sheet_to_json<Record<string, string>>(ws, {
-    header: 0,
-    defval: "",
-  });
+  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: "" });
 
-  return rows.map((row) => ({
-    nombre: String(row["Nombre"] ?? row["nombre"] ?? "").trim(),
-    plica: String(row["Plica"] ?? row["plica"] ?? "").trim(),
-    club: String(row["Club"] ?? row["club"] ?? "").trim(),
-    tramo: String(row["Tramo"] ?? row["tramo"] ?? "").trim(),
-    rio: String(row["Río"] ?? row["Rio"] ?? row["rio"] ?? "").trim(),
-  }));
+  return rows.map((row) => {
+    const porClave = new Map(Object.entries(row).map(([k, v]) => [claveCabecera(k), v]));
+    const leer = (campo: keyof ImportedParticipanteRow): unknown =>
+      CABECERAS[campo].map((c) => porClave.get(c)).find((v) => v !== undefined && v !== "") ?? "";
+    const texto = (campo: keyof ImportedParticipanteRow) => String(leer(campo)).trim();
+    return {
+      nombre: texto("nombre"),
+      apellidos: texto("apellidos"),
+      dni: texto("dni"),
+      numeroLicencia: texto("numeroLicencia"),
+      numeroFederativa: texto("numeroFederativa"),
+      fechaNacimiento: leer("fechaNacimiento"),
+      provincia: texto("provincia"),
+      comunidad: texto("comunidad"),
+      altaCompeticion: leerSiNo(leer("altaCompeticion")),
+      titular: leerSiNo(leer("titular")),
+    };
+  });
+}
+
+/**
+ * Plantilla para importar participantes: la hoja «Participantes» con las
+ * columnas que lee `parseParticipantesFromExcel`, vacía para rellenar, y una
+ * hoja de instrucciones con un ejemplo (el ejemplo no se importa). Según el
+ * nivel lleva la columna Provincia o la columna Comunidad, y en las nacionales
+ * la columna Titular (SA).
+ */
+export function plantillaParticipantes(nivel: NivelCompeticion): Buffer {
+  const territorio = campoTerritorio(nivel);
+  const cabecera = [
+    "Nombre",
+    "Apellidos",
+    "DNI",
+    "Nº de licencia",
+    "Nº de federativa",
+    "Fecha de nacimiento",
+    territorio === "provincia" ? "Provincia" : "Comunidad",
+    "Alta competición (AC)",
+    ...(usaTitulares(nivel) ? ["Titular (SA)"] : []),
+  ];
+  const ws = XLSX.utils.aoa_to_sheet([cabecera]);
+  ws["!cols"] = cabecera.map((c) => ({ wch: Math.max(14, c.length + 2) }));
+  const instrucciones = XLSX.utils.aoa_to_sheet([
+    ["Cómo rellenar la plantilla de participantes"],
+    ["Una fila por pescador en la hoja «Participantes»."],
+    ...instruccionesTerritorio(nivel),
+    ["Alta competición (AC): escribe «Sí» o «X» si el pescador es de alta competición; déjalo vacío si no."],
+    ...(usaTitulares(nivel)
+      ? [[`Titular (SA): escribe «Sí» o «X» si es titular de su comunidad (máx. ${MAX_TITULARES} por comunidad; solo ellos puntúan por comunidad).`]]
+      : []),
+    ["Al importar, a cada pescador se le asignan su usuario y su contraseña."],
+    [],
+    ["Ejemplo:"],
+    cabecera,
+    ["Ana", "Pescadora Ruiz", "12345678Z", "LIC-001", "FED-001", "07/03/1985", territorio === "provincia" ? "León" : "Castilla y León", "Sí", ...(usaTitulares(nivel) ? ["Sí"] : [])],
+  ]);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Participantes");
+  XLSX.utils.book_append_sheet(wb, instrucciones, "Instrucciones");
+  return XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
+}
+
+function instruccionesTerritorio(nivel: NivelCompeticion): string[][] {
+  if (campoTerritorio(nivel) === "provincia") {
+    return [
+      ["Obligatorios: Nombre, Apellidos, DNI (o NIE) y Fecha de nacimiento (dd/mm/aaaa)."],
+      ["Opcionales: Nº de licencia, Nº de federativa y Provincia (la comunidad autónoma se pone sola)."],
+    ];
+  }
+  if (territorioObligatorio(nivel)) {
+    return [
+      ["Obligatorios: Nombre, Apellidos, DNI (o NIE), Fecha de nacimiento (dd/mm/aaaa) y Comunidad (autónoma)."],
+      ["Opcionales: Nº de licencia y Nº de federativa."],
+    ];
+  }
+  return [
+    ["Obligatorios: Nombre, Apellidos, DNI (o NIE) y Fecha de nacimiento (dd/mm/aaaa)."],
+    ["Opcionales: Nº de licencia, Nº de federativa y Comunidad (autónoma)."],
+  ];
 }

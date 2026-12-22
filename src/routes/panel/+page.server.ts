@@ -1,3 +1,4 @@
+import { filtroCompeticionesDeSesion } from "$lib/acceso";
 import { getAuditLog } from "$lib/db";
 import { listCompetitions } from "$lib/queries/competitions";
 import { getGlobalPanelStats } from "$lib/queries/global-stats";
@@ -10,9 +11,12 @@ export const load = async ({ locals }) => {
   }
 
   if (session.rol !== "super_admin") {
-    const all = await listCompetitions();
-    if (all.length > 0) {
-      throw redirect(302, `/panel/competiciones/${all[0].id}`);
+    const mias = await listCompetitions(filtroCompeticionesDeSesion(session));
+    if (mias.length === 1) {
+      throw redirect(302, `/panel/competiciones/${mias[0].id}`);
+    }
+    if (mias.length > 1) {
+      throw redirect(302, "/panel/competiciones");
     }
     return { session, empty: true as const };
   }

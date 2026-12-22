@@ -26,7 +26,7 @@
 
   const competitionId = $derived(data.competition.id);
   const totalMangas = $derived(data.competition.totalMangas);
-  const TECLAS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ",", "0", "⌫"];
+  const TECLAS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "⌫"];
 
   let participantes = $state<ParticipanteRio[]>([]);
   let cola = $state<CapturaLocal[]>([]);
@@ -158,7 +158,7 @@
 </script>
 
 <div class="mx-auto max-w-md space-y-4">
-  <div class="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm {online ? 'bg-card' : 'border-amber-500/40 bg-amber-500/10'}">
+  <div class="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm {online ? 'bg-card' : 'border-warning-border bg-warning-soft text-warning'}">
     <span>
       {online ? "● Con conexión" : "○ Sin conexión"} ·
       {numPendientes === 0 ? "todo enviado" : `${numPendientes} ${numPendientes === 1 ? "pendiente" : "pendientes"} de enviar`}
@@ -235,8 +235,8 @@
           <button
             type="button"
             onclick={() => (medida = pulsarTecla(medida, t))}
-            class="rounded-lg border border-input bg-background py-4 text-2xl font-semibold active:bg-muted"
-            aria-label={t === "⌫" ? "Borrar" : t === "," ? "Coma decimal" : t}
+            class="rounded-lg border border-input bg-background py-4 text-2xl font-semibold active:bg-muted {t === '0' ? 'col-span-2' : ''}"
+            aria-label={t === "⌫" ? "Borrar" : t}
           >
             {t}
           </button>

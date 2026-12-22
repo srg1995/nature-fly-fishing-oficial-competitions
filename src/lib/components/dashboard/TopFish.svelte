@@ -26,7 +26,7 @@
           </div>
           <div class="text-right">
             <p class="font-bold">{f.longitudCm} cm</p>
-            <p class="text-xs text-amber-600 dark:text-amber-400">{f.puntos} pts</p>
+            <p class="text-xs text-warning">{f.puntos} pts</p>
           </div>
         </div>
       {/each}

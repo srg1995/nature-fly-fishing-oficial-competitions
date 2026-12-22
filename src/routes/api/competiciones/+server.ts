@@ -1,3 +1,4 @@
+import { filtroCompeticionesDeSesion } from "$lib/acceso";
 import { requireAnySession, requireSuperAdmin, toJsonResponse } from "$lib/auth-competition";
 import { createAuditEntry } from "$lib/db";
 import {
@@ -6,11 +7,10 @@ import {
   listCompetitions,
   type ListCompetitionsFilters,
 } from "$lib/queries/competitions";
-import { createCompetitionSchema } from "$lib/validations-competition";
-import type { EstadoCompeticion, NivelCompeticion } from "@/types";
+import { createCompetitionSchema, esNivelCompeticion } from "$lib/validations-competition";
+import type { EstadoCompeticion } from "@/types";
 import type { RequestHandler } from "./$types";
 
-const nivelValues: NivelCompeticion[] = ["nacional", "autonomica", "provincial"];
 const estadoValues: EstadoCompeticion[] = [
   "borrador",
   "publicada",
@@ -19,14 +19,14 @@ const estadoValues: EstadoCompeticion[] = [
   "archivada",
 ];
 
-const isNivel = (v: string): v is NivelCompeticion => (nivelValues as string[]).includes(v);
+const isNivel = esNivelCompeticion;
 const isEstado = (v: string): v is EstadoCompeticion => (estadoValues as string[]).includes(v);
 
 export const GET: RequestHandler = async ({ url, locals }) => {
   try {
-    requireAnySession(locals.session);
+    const safe = requireAnySession(locals.session);
     const sp = url.searchParams;
-    const filters: ListCompetitionsFilters = {};
+    const filters: ListCompetitionsFilters = filtroCompeticionesDeSesion(safe);
     const nivel = sp.get("nivel");
     const estado = sp.get("estado");
     const caId = sp.get("comunidadAutonomaId");

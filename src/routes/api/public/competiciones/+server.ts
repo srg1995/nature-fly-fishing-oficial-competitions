@@ -1,16 +1,7 @@
 import { listCompetitions } from "$lib/queries/competitions";
 import { json } from "@sveltejs/kit";
-import type { EstadoCompeticion, NivelCompeticion } from "@/types";
-
-const nivelValues: NivelCompeticion[] = [
-  "nacional",
-  "autonomica",
-  "provincial",
-];
-
-function isNivel(value: string): value is NivelCompeticion {
-  return (nivelValues as string[]).includes(value);
-}
+import { esNivelCompeticion as isNivel } from "$lib/validations-competition";
+import type { EstadoCompeticion } from "@/types";
 
 function parseNumberOrUndefined(value: string | null): number | undefined {
   if (!value) return undefined;

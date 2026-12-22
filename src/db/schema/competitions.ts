@@ -15,11 +15,14 @@ import {
 import { sql } from "drizzle-orm";
 import { comunidadesAutonomas, provincias } from "./geography";
 import { users } from "./users";
+import type { ModalidadCompeticion } from "@/types";
 
 export const nivelCompeticionEnum = pgEnum("nivel_competicion", [
   "nacional",
   "autonomica",
   "provincial",
+  "social",
+  "open",
 ]);
 
 export const estadoCompeticionEnum = pgEnum("estado_competicion", [
@@ -37,11 +40,13 @@ export const competitions = pgTable(
       .primaryKey()
       .default(sql`gen_random_uuid()`),
     slug: varchar("slug", { length: 120 }).notNull(),
+    codigoAcceso: varchar("codigo_acceso", { length: 12 }).notNull(),
     nombre: varchar("nombre", { length: 255 }).notNull(),
     edicion: varchar("edicion", { length: 50 }).notNull().default(""),
     modalidad: varchar("modalidad", { length: 50 })
+      .$type<ModalidadCompeticion>()
       .notNull()
-      .default("lance_mosca_duos"),
+      .default("salmonidos_mosca"),
     nivel: nivelCompeticionEnum("nivel").notNull(),
     comunidadAutonomaId: integer("comunidad_autonoma_id").references(
       () => comunidadesAutonomas.id,
@@ -59,6 +64,10 @@ export const competitions = pgTable(
       onDelete: "set null",
     }),
     totalMangas: integer("total_mangas").notNull().default(4),
+    /** Mangas publicadas a los pescadores (de la 1 a esta). */
+    mangasVisibles: integer("mangas_visibles").notNull().default(0),
+    /** Mangas con las plicas cerradas por el admin (de la 1 a esta). */
+    mangasCerradas: integer("mangas_cerradas").notNull().default(0),
     minimaLongitud: numeric("minima_longitud", { precision: 4, scale: 1 })
       .notNull()
       .default("19"),
@@ -80,6 +89,9 @@ export const competitions = pgTable(
   },
   (table) => ({
     slugUnique: uniqueIndex("competitions_slug_key").on(table.slug),
+    codigoAccesoUnique: uniqueIndex("competitions_codigo_acceso_key").on(
+      table.codigoAcceso
+    ),
     nivelIdx: index("competitions_nivel_idx").on(table.nivel),
     estadoIdx: index("competitions_estado_idx").on(table.estado),
     ccaaIdx: index("competitions_comunidad_autonoma_id_idx").on(
@@ -92,10 +104,14 @@ export const competitions = pgTable(
     nivelTerritorioCheck: check(
       "competitions_nivel_territorio_check",
       sql`(
-        (${table.nivel} = 'nacional' AND ${table.comunidadAutonomaId} IS NULL AND ${table.provinciaId} IS NULL)
-        OR (${table.nivel} = 'autonomica' AND ${table.comunidadAutonomaId} IS NOT NULL AND ${table.provinciaId} IS NULL)
-        OR (${table.nivel} = 'provincial' AND ${table.comunidadAutonomaId} IS NOT NULL AND ${table.provinciaId} IS NOT NULL)
+        (${table.nivel}::text IN ('nacional', 'social', 'open') AND ${table.comunidadAutonomaId} IS NULL AND ${table.provinciaId} IS NULL)
+        OR (${table.nivel}::text = 'autonomica' AND ${table.comunidadAutonomaId} IS NOT NULL AND ${table.provinciaId} IS NULL)
+        OR (${table.nivel}::text = 'provincial' AND ${table.comunidadAutonomaId} IS NOT NULL AND ${table.provinciaId} IS NOT NULL)
       )`
+    ),
+    modalidadCheck: check(
+      "competitions_modalidad_check",
+      sql`${table.modalidad} IN ('salmonidos_mosca', 'salmonidos_lance', 'salmonidos_mosca_duos', 'salmonidos_lance_duos')`
     ),
     fechasCheck: check(
       "competitions_fechas_check",

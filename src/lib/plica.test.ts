@@ -8,9 +8,9 @@ import {
 } from "./plica";
 
 describe("parsearMedidas", () => {
-  it("acepta espacios, saltos de línea y decimales con coma o punto", () => {
-    expect(parsearMedidas("23,5 31\n18.2;40/22+19|25")).toEqual({
-      medidas: [23.5, 31, 18.2, 40, 22, 19, 25],
+  it("acepta espacios, saltos de línea y otros separadores", () => {
+    expect(parsearMedidas("23 31\n18;40/22+19|25")).toEqual({
+      medidas: [23, 31, 18, 40, 22, 19, 25],
       errores: [],
     });
   });
@@ -19,8 +19,13 @@ describe("parsearMedidas", () => {
     expect(parsearMedidas("   ")).toEqual({ medidas: [], errores: [] });
   });
 
-  it("redondea a un decimal", () => {
-    expect(parsearMedidas("23,46").medidas).toEqual([23.5]);
+  it("rechaza decimales: las medidas son en cm enteros", () => {
+    const r = parsearMedidas("23,5 18.2 30");
+    expect(r.medidas).toEqual([30]);
+    expect(r.errores).toEqual([
+      '"23,5": las medidas son en centímetros enteros',
+      '"18.2": las medidas son en centímetros enteros',
+    ]);
   });
 
   it("señala tokens no numéricos y fuera de rango", () => {

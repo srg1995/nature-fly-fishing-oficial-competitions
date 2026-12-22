@@ -46,7 +46,7 @@
     <div>
       <h2 class="text-2xl font-bold">Registrar plica</h2>
       <p class="text-sm text-muted-foreground">
-        Escribe el nº de plica, la manga y todas las medidas seguidas (ej. <code>23,5 31 18</code>).
+        Escribe el nº de plica, la manga y todas las medidas seguidas (en cm enteros, ej. <code>23 31 18</code>).
         <kbd class="rounded border px-1">Enter</kbd> en la plica salta a las medidas;
         <kbd class="rounded border px-1">Ctrl</kbd>+<kbd class="rounded border px-1">Enter</kbd> guarda.
       </p>
@@ -59,7 +59,7 @@
       {form.error}
     </div>
   {:else if form && "guardada" in form && form.guardada}
-    <div role="status" class="rounded-lg border border-green-600/30 bg-green-600/10 p-3 text-sm">
+    <div role="status" class="rounded-lg border border-success-border bg-success-soft p-3 text-sm text-success">
       Guardada la plica <strong>#{form.guardada.plica}</strong> ({form.guardada.nombre}) · manga {form.guardada.manga}:
       {form.guardada.capturas} capturas, {formatPuntos(form.guardada.puntos)} pts.
     </div>
@@ -122,7 +122,7 @@
     </div>
 
     {#if yaRegistradas > 0}
-      <p role="alert" class="rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-sm">
+      <p role="alert" class="rounded-md border border-warning-border bg-warning-soft p-2 text-sm text-warning">
         Esta plica ya tiene {yaRegistradas} capturas registradas en la manga {manga}. Si la guardas otra vez se sumarán.
       </p>
     {/if}
@@ -136,7 +136,7 @@
         bind:this={medidasInput}
         bind:value={medidas}
         onkeydown={medidasKeydown}
-        placeholder="23,5 31 18 27"
+        placeholder="23 31 18 27"
         class="w-full rounded-md border border-input px-3 py-2 text-lg font-mono"
       ></textarea>
       {#if parseo.errores.length > 0}

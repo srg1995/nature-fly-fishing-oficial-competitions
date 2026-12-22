@@ -74,6 +74,13 @@ describe("requireCompetitionRole", () => {
     ).rejects.toMatchObject({ status: 403 });
   });
 
+  it("403 siempre para el pescador, aunque no se pidan roles", async () => {
+    rows.push({ id: "c1" });
+    await expect(requireCompetitionRole(session("pescador"), "c1")).rejects.toMatchObject({
+      status: 403,
+    });
+  });
+
   it("permite roles autorizados y siempre al super_admin", async () => {
     rows.push({ id: "c1" });
     const ok = await requireCompetitionRole(session("admin"), "c1", "admin");
