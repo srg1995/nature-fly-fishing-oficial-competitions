@@ -27,7 +27,7 @@ export const load = async ({ params, locals }) => {
   const tramosMapa = unirTramos(
     competition.tramosMapa,
     competition.tramos,
-    lotes.flatMap((l) => l.mangas.map((m) => m.tramo))
+    lotes.flatMap((l) => l.mangas.map((m) => m.tramo)).sort((a, b) => a.localeCompare(b, "es", { numeric: true }))
   );
 
   const asignados = new Set(admins.map((a) => a.id));

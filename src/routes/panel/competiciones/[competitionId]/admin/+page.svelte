@@ -2,6 +2,8 @@
   import { enhance } from "$app/forms";
   import Alert from "$lib/components/ui/Alert.svelte";
   import EditorTramos from "$lib/components/ui/EditorTramos.svelte";
+  import MapaCompeticion from "$lib/components/ui/MapaCompeticion.svelte";
+  import { leerMapaUrl } from "$lib/mapas";
   import { formatDate } from "$lib/utils";
   import { untrack } from "svelte";
   import type { ActionData, PageData } from "./$types";
@@ -11,6 +13,11 @@
   // Copia editable: se refresca con lo guardado al enviar el formulario.
   let mapaUrl = $state(untrack(() => data.mapaUrl ?? ""));
   let tramosMapa = $state(untrack(() => data.tramosMapa));
+  // El mapa se ve en cuanto el enlace es válido, antes de guardar.
+  const mapaVisible = $derived.by(() => {
+    const lectura = leerMapaUrl(mapaUrl);
+    return lectura.ok ? lectura.valor : null;
+  });
 </script>
 
 <div class="space-y-6">
@@ -41,6 +48,9 @@
   >
     <div class="px-4 py-3 border-b"><h3 class="font-semibold">Mapa y tramos</h3></div>
     <div class="space-y-4 p-4">
+      {#if mapaVisible}
+        <MapaCompeticion mapaUrl={mapaVisible} nombre={data.competition.nombre} />
+      {/if}
       <EditorTramos bind:mapaUrl bind:tramos={tramosMapa} />
       <input type="hidden" name="mapaUrl" value={mapaUrl} />
       <input type="hidden" name="tramosMapa" value={JSON.stringify(tramosMapa)} />

@@ -70,8 +70,13 @@
               {/if}
             </span>
           </li>
-          {#if m.punto}
-            <li class="!border-t-0 pb-3"><EnlacesTramo tramo={m.punto} /></li>
+          {#if m.visible && m.tramo}
+            <li class="!border-t-0 space-y-2 pb-3">
+              {#if m.punto}<EnlacesTramo tramo={m.punto} mapaUrl={data.competicion.mapaUrl} />{/if}
+              {#if !m.punto?.aparcamiento}
+                <p class="text-sm text-muted-foreground">La organización aún no ha indicado el aparcamiento de este tramo.</p>
+              {/if}
+            </li>
           {/if}
           {#if m.plica}
             <li class="space-y-2 pb-3">

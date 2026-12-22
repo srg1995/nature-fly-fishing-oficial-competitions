@@ -1,10 +1,13 @@
 <script lang="ts">
-  import { leerMapaUrl, leerPunto, unirTramos, type TramoMapa } from "$lib/mapas";
+  import { onDestroy } from "svelte";
+  import { completarTramos, leerMapaUrl, leerPunto, sustituirTramos, unirTramos, urlKml, type TramoMapa } from "$lib/mapas";
 
   /** Editor del mapa y los tramos. Se envía con el formulario que lo contiene. */
   let { mapaUrl = $bindable(""), tramos = $bindable([]) }: { mapaUrl?: string; tramos?: TramoMapa[] } = $props();
 
   let nuevos = $state("");
+  let leyendo = $state(false);
+  let aviso = $state("");
 
   const error = (lectura: ReturnType<typeof leerPunto>) => (lectura.ok ? null : lectura.error);
   const errorMapa = $derived(error(leerMapaUrl(mapaUrl)));
@@ -17,6 +20,59 @@
     tramos = unirTramos(tramos, nuevos.split(","));
     nuevos = "";
   }
+
+  /**
+   * Lee los tramos y aparcamientos marcados en el mapa. Con `sustituir` la lista
+   * pasa a ser la del mapa; si no, se completa la que hay. No se guarda nada
+   * hasta enviar el formulario.
+   */
+  let lectura = 0;
+  async function leerDelMapa(sustituir: boolean) {
+    // Si se pega otro enlace mientras tanto, solo cuenta la última lectura.
+    const esta = ++lectura;
+    leyendo = true;
+    aviso = "";
+    let cuerpo: { data?: TramoMapa[]; error?: string } = {};
+    try {
+      const res = await fetch(`/api/mapas/tramos?mapa=${encodeURIComponent(mapaUrl.trim())}`);
+      cuerpo = await res.json();
+    } catch {
+      // Sin respuesta: se avisa abajo.
+    }
+    if (esta !== lectura) return;
+    leyendo = false;
+    if (!cuerpo.data) {
+      aviso = cuerpo.error ?? "No se ha podido leer el mapa.";
+      return;
+    }
+    if (cuerpo.data.length === 0) {
+      aviso = "El mapa no tiene marcas con nombres como «T 1» (tramo) o «P 1» (aparcamiento).";
+      return;
+    }
+    tramos = sustituir ? sustituirTramos(tramos, cuerpo.data) : completarTramos(tramos, cuerpo.data);
+    const faltan = (campo: "tramo" | "aparcamiento") =>
+      tramos.filter((t) => !t[campo]).map((t) => t.nombre).join(", ");
+    const [sinAparcamiento, sinPunto] = [faltan("aparcamiento"), faltan("tramo")];
+    aviso = [
+      "Tramos leídos del mapa. Revísalos antes de guardar.",
+      sinAparcamiento && `Sin aparcamiento: ${sinAparcamiento}.`,
+      sinPunto && `Sin punto del tramo: ${sinPunto}.`,
+    ]
+      .filter(Boolean)
+      .join(" ");
+  }
+
+  // Al pegar o escribir un mapa se cambian los tramos por los suyos, sin pulsar nada.
+  let espera: ReturnType<typeof setTimeout> | undefined;
+  function alCambiarMapa(valor: string) {
+    mapaUrl = valor;
+    clearTimeout(espera);
+    lectura++;
+    leyendo = false;
+    aviso = "";
+    if (urlKml(valor.trim())) espera = setTimeout(() => void leerDelMapa(true), 300);
+  }
+  onDestroy(() => clearTimeout(espera));
 
   const input = "w-full rounded-md border border-input bg-background px-3 py-2 text-sm";
 </script>
@@ -44,14 +100,26 @@
     <input
       id="mapa-url"
       class={input}
-      bind:value={mapaUrl}
+      value={mapaUrl}
+      oninput={(e) => alCambiarMapa(e.currentTarget.value)}
       placeholder="https://www.google.com/maps/d/viewer?mid=…"
       aria-invalid={errorMapa !== null}
       aria-describedby="mapa-url-ayuda"
     />
     <p id="mapa-url-ayuda" class="text-xs {errorMapa ? 'text-destructive' : 'text-muted-foreground'}">
-      {errorMapa ?? "Si es un mapa de My Maps compartido con enlace, se verá dentro de la ficha pública."}
+      {errorMapa ?? "Si es un mapa de My Maps compartido con enlace, se verá en la ficha pública y los tramos pasarán a ser los marcados como «T 1» y los aparcamientos como «P 1»."}
     </p>
+    {#if urlKml(mapaUrl.trim())}
+      <button
+        type="button"
+        onclick={() => leerDelMapa(false)}
+        disabled={leyendo}
+        class="rounded-md border border-input px-3 py-2 text-sm hover:bg-muted disabled:opacity-50"
+      >
+        {leyendo ? "Leyendo el mapa…" : "Volver a leer los tramos del mapa"}
+      </button>
+    {/if}
+    <p role="status" class="text-sm">{aviso}</p>
   </div>
 
   <fieldset class="space-y-3">
@@ -80,6 +148,18 @@
             >
               Quitar
             </button>
+            <div class="space-y-1 md:col-span-full">
+              <label for="tramo-{i}-notas" class="text-xs font-medium">Notas para los pescadores (opcional)</label>
+              <textarea
+                id="tramo-{i}-notas"
+                class={input}
+                rows="1"
+                maxlength="500"
+                placeholder="Ej.: camino cortado, entrar por el puente"
+                value={tramo.notas ?? ""}
+                oninput={(e) => cambiar(i, { notas: e.currentTarget.value || undefined })}
+              ></textarea>
+            </div>
           </li>
         {/each}
       </ul>

@@ -53,6 +53,8 @@ export interface TramoMapa {
   nombre: string;
   tramo: string | null;
   aparcamiento: string | null;
+  /** Aviso para los pescadores, p. ej. un camino cortado. */
+  notas?: string;
 }
 
 export interface Competition {

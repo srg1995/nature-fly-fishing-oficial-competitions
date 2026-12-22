@@ -15,7 +15,8 @@
     "db:migrate:dry": "bun scripts/migrate.mjs --dry-run",
     "db:studio": "drizzle-kit studio",
     "db:setup": "bun scripts/setup-db.mjs",
-    "db:seed:roles": "bun scripts/seed-roles.mjs"
+    "db:seed:roles": "bun scripts/seed-roles.mjs",
+    "db:seed:mapa": "bun scripts/seed-mapa.mjs"
   },
   "dependencies": {
     "@sveltejs/kit": "^2.39.5",

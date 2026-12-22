@@ -75,27 +75,102 @@ export function enlaceVer(punto: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(punto)}`;
 }
 
-/** URL para el iframe si es un mapa de My Maps; los demás enlaces no se pueden embeber. */
-export function urlEmbebida(mapaUrl: string | null): string | null {
+/** Identificador del mapa si el enlace es de My Maps; los demás no se pueden embeber ni leer. */
+function midDe(mapaUrl: string | null): string | null {
   const url = mapaUrl ? urlDeMaps(mapaUrl) : null;
   if (!url || !/^\/maps\/d\/(?:u\/\d+\/)?(?:viewer|edit|embed|view)$/.test(url.pathname)) return null;
-  const mid = url.searchParams.get("mid");
-  if (!mid) return null;
-  const embed = new URL("https://www.google.com/maps/d/embed");
-  embed.searchParams.set("mid", mid);
-  for (const clave of ["ll", "z"]) {
-    const valor = url.searchParams.get(clave);
-    if (valor) embed.searchParams.set(clave, valor);
-  }
-  return embed.href;
+  return url.searchParams.get("mid") || null;
 }
 
-/** Punto y aparcamiento de un tramo por su nombre («T 2» = «t2»), si tiene alguno. */
+function urlMyMaps(pagina: "embed" | "viewer" | "kml", params: Record<string, string>): string {
+  return `https://www.google.com/maps/d/${pagina}?${new URLSearchParams(params)}`;
+}
+
+/** URL para el iframe si es un mapa de My Maps. */
+export function urlEmbebida(mapaUrl: string | null): string | null {
+  const mid = midDe(mapaUrl);
+  if (!mapaUrl || !mid) return null;
+  const params: Record<string, string> = { mid };
+  for (const clave of ["ll", "z"]) {
+    const valor = new URL(mapaUrl).searchParams.get(clave);
+    if (valor) params[clave] = valor;
+  }
+  return urlMyMaps("embed", params);
+}
+
+/** URL del KML (los puntos) de un mapa de My Maps. */
+export function urlKml(mapaUrl: string | null): string | null {
+  const mid = midDe(mapaUrl);
+  return mid ? urlMyMaps("kml", { mid, forcekml: "1" }) : null;
+}
+
+/**
+ * El mapa de la competición centrado en el punto, con el resto de marcas a la
+ * vista. Null si no es de My Maps o no se saben las coordenadas.
+ */
+export function enlaceEnMapa(mapaUrl: string | null, punto: string): string | null {
+  const mid = midDe(mapaUrl);
+  const ll = coordenadasDe(punto);
+  return mid && ll ? urlMyMaps("viewer", { mid, ll, z: "16" }) : null;
+}
+
+/** Clave para reconocer un tramo aunque se escriba distinto: «T 1», «Tramo 1» y «1» son el mismo. */
+function claveDeMapa(nombre: string): string {
+  return claveTramo(nombre).replace(/^(?:tramo|t)(?=\d+$)/, "");
+}
+
+/** Datos de un tramo por su nombre, si tiene punto, aparcamiento o notas. */
 export function puntoDeTramo(tramosMapa: TramoMapa[], nombre: string | undefined): TramoMapa | null {
   if (!nombre) return null;
-  const clave = claveTramo(nombre);
-  const tramo = tramosMapa.find((t) => claveTramo(t.nombre) === clave);
-  return tramo && (tramo.tramo || tramo.aparcamiento) ? tramo : null;
+  const clave = claveDeMapa(nombre);
+  const tramo = tramosMapa.find((t) => claveDeMapa(t.nombre) === clave);
+  return tramo && (tramo.tramo || tramo.aparcamiento || tramo.notas) ? tramo : null;
+}
+
+/**
+ * Tramos («T 1», «Tramo 1») y aparcamientos («P 1», «P 14 y 15») de un KML de
+ * My Maps, por número. El resto de marcas (límites, caminos…) no se usan.
+ */
+export function tramosDeKml(kml: string): TramoMapa[] {
+  const tramos = new Map<number, TramoMapa>();
+  const de = (numero: number) => {
+    const tramo = tramos.get(numero) ?? { nombre: `T${numero}`, tramo: null, aparcamiento: null };
+    tramos.set(numero, tramo);
+    return tramo;
+  };
+  for (const [, marca] of kml.matchAll(/<Placemark>([\s\S]*?)<\/Placemark>/g)) {
+    const nombre = /<name>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/name>/.exec(marca)?.[1].trim() ?? "";
+    // En KML va primero la longitud.
+    const coordenadas = /<Point>[\s\S]*?<coordinates>\s*(-?[\d.]+),(-?[\d.]+)/.exec(marca);
+    if (!coordenadas) continue;
+    const punto = `${coordenadas[2]},${coordenadas[1]}`;
+    const tramo = /^(?:tramo|t)[\s.]*(\d+)$/i.exec(nombre);
+    if (tramo) de(Number(tramo[1])).tramo = punto;
+    const aparcamiento = /^(?:parking|aparcamiento|p)[\s.]*(\d+(?:\s*(?:y|,|-|\/)\s*\d+)*)$/i.exec(nombre);
+    for (const numero of aparcamiento?.[1].match(/\d+/g) ?? []) de(Number(numero)).aparcamiento = punto;
+  }
+  return [...tramos].sort(([a], [b]) => a - b).map(([, t]) => t);
+}
+
+/** La lista pasa a ser la del mapa; de los tramos que ya estaban se conservan el nombre y las notas. */
+export function sustituirTramos(actuales: TramoMapa[], delMapa: TramoMapa[]): TramoMapa[] {
+  return delMapa.map((t) => {
+    const actual = actuales.find((a) => claveDeMapa(a.nombre) === claveDeMapa(t.nombre));
+    return actual ? { ...t, nombre: actual.nombre, notas: actual.notas } : t;
+  });
+}
+
+/** Pone en la lista los puntos leídos del mapa: respeta los nombres, añade los tramos que falten y los ordena. */
+export function completarTramos(actuales: TramoMapa[], delMapa: TramoMapa[]): TramoMapa[] {
+  const completados = actuales.map((t) => {
+    const leido = puntoDeTramo(delMapa, t.nombre);
+    return leido
+      ? { ...t, tramo: leido.tramo ?? t.tramo, aparcamiento: leido.aparcamiento ?? t.aparcamiento }
+      : t;
+  });
+  return unirTramos([...completados, ...delMapa]).sort((a, b) =>
+    claveDeMapa(a.nombre).localeCompare(claveDeMapa(b.nombre), "es", { numeric: true })
+  );
 }
 
 /** Une los tramos con punto y los que solo tienen nombre, sin repetir. */
@@ -103,7 +178,7 @@ export function unirTramos(tramosMapa: TramoMapa[], ...listas: string[][]): Tram
   const vistos = new Set<string>();
   const todos = [...tramosMapa, ...listas.flat().map((nombre) => ({ nombre: nombre.trim(), tramo: null, aparcamiento: null }))];
   return todos.filter((t) => {
-    const clave = claveTramo(t.nombre);
+    const clave = claveDeMapa(t.nombre);
     if (!clave || vistos.has(clave)) return false;
     vistos.add(clave);
     return true;
@@ -131,13 +206,19 @@ export const tramosMapaSchema = z
       nombre: z.string().trim().min(1, "Cada tramo necesita un nombre").max(100),
       tramo: campo(leerPunto),
       aparcamiento: campo(leerPunto),
+      notas: z
+        .string()
+        .trim()
+        .max(500, "Las notas no pueden pasar de 500 caracteres")
+        .optional()
+        .transform((notas) => notas || undefined),
     })
   )
   .max(200)
   .superRefine((tramos, ctx) => {
     const vistos = new Set<string>();
     for (const { nombre } of tramos) {
-      const clave = claveTramo(nombre);
+      const clave = claveDeMapa(nombre);
       if (vistos.has(clave)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: `El tramo ${nombre} está repetido` });
       }

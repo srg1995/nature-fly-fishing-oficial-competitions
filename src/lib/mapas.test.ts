@@ -1,13 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
+  completarTramos,
+  enlaceEnMapa,
   enlaceRuta,
   enlaceVer,
   leerFormularioMapa,
   leerMapaUrl,
   leerPunto,
   puntoDeTramo,
+  sustituirTramos,
+  tramosDeKml,
   unirTramos,
   urlEmbebida,
+  urlKml,
 } from "./mapas";
 
 const MY_MAPS = "https://www.google.com/maps/d/viewer?mid=abc123&ll=42.5298%2C-5.8483&z=12";
@@ -87,12 +92,80 @@ describe("urlEmbebida", () => {
   });
 });
 
+describe("enlaceEnMapa y urlKml", () => {
+  it("abre el mapa de la competición centrado en el punto", () => {
+    expect(enlaceEnMapa(MY_MAPS, "42.5,-5.8")).toBe(
+      "https://www.google.com/maps/d/viewer?mid=abc123&ll=42.5%2C-5.8&z=16"
+    );
+  });
+
+  it("no hay enlace si el mapa no es de My Maps o no se sabe el punto", () => {
+    expect(enlaceEnMapa(null, "42.5,-5.8")).toBeNull();
+    expect(enlaceEnMapa(MY_MAPS, "https://maps.app.goo.gl/AbCd")).toBeNull();
+  });
+
+  it("el KML solo se pide a Google y de mapas de My Maps", () => {
+    expect(urlKml(MY_MAPS)).toBe("https://www.google.com/maps/d/kml?mid=abc123&forcekml=1");
+    expect(urlKml("https://malo.com/maps/d/viewer?mid=abc123")).toBeNull();
+    expect(urlKml(null)).toBeNull();
+  });
+});
+
+describe("tramosDeKml", () => {
+  const marca = (nombre: string, lng: string, lat: string) =>
+    `<Placemark><name>${nombre}</name><Point><coordinates>\n ${lng},${lat},0\n</coordinates></Point></Placemark>`;
+  const kml = [
+    marca("LIMITE SUPERIOR T1", "-5.1", "42.1"),
+    marca("T 2", "-5.2", "42.2"),
+    marca("T1 ", "-5.3", "42.3"),
+    marca("CAMINO CORTADO", "-5.4", "42.4"),
+    marca("<![CDATA[P 1 Y 2]]>", "-5.5", "42.5"),
+    marca("Parking 3", "-5.6", "42.6"),
+    "<Placemark><name>T 9</name><LineString><coordinates>-5,42,0</coordinates></LineString></Placemark>",
+  ].join("");
+
+  it("lee tramos y aparcamientos por número, y uno compartido por varios", () => {
+    expect(tramosDeKml(kml)).toEqual([
+      { nombre: "T1", tramo: "42.3,-5.3", aparcamiento: "42.5,-5.5" },
+      { nombre: "T2", tramo: "42.2,-5.2", aparcamiento: "42.5,-5.5" },
+      { nombre: "T3", tramo: null, aparcamiento: "42.6,-5.6" },
+    ]);
+    expect(tramosDeKml("<html></html>")).toEqual([]);
+  });
+
+  it("al cambiar de mapa la lista es la del mapa nuevo, con los nombres y las notas que ya había", () => {
+    const actuales = [
+      { nombre: "1", tramo: "40,-4", aparcamiento: "40,-4", notas: "Camino cortado" },
+      { nombre: "T20", tramo: "40,-4", aparcamiento: null },
+    ];
+    expect(sustituirTramos(actuales, tramosDeKml(kml))).toEqual([
+      { nombre: "1", tramo: "42.3,-5.3", aparcamiento: "42.5,-5.5", notas: "Camino cortado" },
+      { nombre: "T2", tramo: "42.2,-5.2", aparcamiento: "42.5,-5.5" },
+      { nombre: "T3", tramo: null, aparcamiento: "42.6,-5.6" },
+    ]);
+  });
+
+  it("completa la lista respetando los nombres y lo que el mapa no trae", () => {
+    const actuales = [
+      { nombre: "1", tramo: null, aparcamiento: null },
+      { nombre: "Tramo 3", tramo: "42,-5", aparcamiento: null },
+      { nombre: "Coto", tramo: null, aparcamiento: null },
+    ];
+    expect(completarTramos(actuales, tramosDeKml(kml))).toEqual([
+      { nombre: "1", tramo: "42.3,-5.3", aparcamiento: "42.5,-5.5" },
+      { nombre: "T2", tramo: "42.2,-5.2", aparcamiento: "42.5,-5.5" },
+      { nombre: "Tramo 3", tramo: "42,-5", aparcamiento: "42.6,-5.6" },
+      { nombre: "Coto", tramo: null, aparcamiento: null },
+    ]);
+  });
+});
+
 describe("tramos", () => {
   const t1 = { nombre: "T 1", tramo: "42.5,-5.8", aparcamiento: null };
   const t2 = { nombre: "T2", tramo: null, aparcamiento: null };
 
   it("busca el punto por nombre y solo si tiene alguno", () => {
-    expect(puntoDeTramo([t1, t2], "t1")).toBe(t1);
+    for (const nombre of ["t1", "Tramo 1", "1"]) expect(puntoDeTramo([t1, t2], nombre)).toBe(t1);
     expect(puntoDeTramo([t1, t2], "T2")).toBeNull();
     expect(puntoDeTramo([t1, t2], "T3")).toBeNull();
     expect(puntoDeTramo([t1, t2], undefined)).toBeNull();
@@ -125,6 +198,17 @@ describe("leerFormularioMapa", () => {
       tramos: ["T1"],
     });
     expect(leerFormularioMapa(new FormData())).toEqual({ ok: true, mapaUrl: null, tramosMapa: [], tramos: [] });
+  });
+
+  it("las notas son opcionales y tienen un máximo", () => {
+    const notas = (texto: string) => leerFormularioMapa(formulario([{ nombre: "T1", notas: texto }]));
+    expect(notas(" Camino cortado ")).toMatchObject({ ok: true, tramosMapa: [{ notas: "Camino cortado" }] });
+    expect(notas("  ")).toMatchObject({ ok: true, tramosMapa: [{ notas: undefined }] });
+    expect(notas("a".repeat(501))).toEqual({
+      ok: false,
+      error: "Tramo 1 de la lista: Las notas no pueden pasar de 500 caracteres",
+    });
+    expect(puntoDeTramo([{ nombre: "T1", tramo: null, aparcamiento: null, notas: "Ojo" }], "1")?.notas).toBe("Ojo");
   });
 
   it("dice en qué tramo está el fallo", () => {

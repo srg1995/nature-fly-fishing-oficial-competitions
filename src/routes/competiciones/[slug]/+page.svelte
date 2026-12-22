@@ -1,12 +1,11 @@
 <script lang="ts">
   import { estadoLabel, formatRange, nivelLabel } from "$lib/public-competitions";
   import EnlacesTramo from "$lib/components/ui/EnlacesTramo.svelte";
-  import { puntoDeTramo, urlEmbebida } from "$lib/mapas";
+  import MapaCompeticion from "$lib/components/ui/MapaCompeticion.svelte";
+  import { puntoDeTramo } from "$lib/mapas";
   import type { PageData } from "./$types";
 
   export let data: PageData;
-
-  $: mapaEmbebido = urlEmbebida(data.competition.mapaUrl);
 </script>
 
 <div class="min-h-screen bg-background">
@@ -96,7 +95,7 @@
             {@const punto = puntoDeTramo(data.competition.tramosMapa, nombre)}
             <li class="flex flex-wrap items-center justify-between gap-2 py-2.5">
               <span class="font-medium">{nombre}</span>
-              {#if punto}<EnlacesTramo tramo={punto} />{/if}
+              {#if punto}<EnlacesTramo tramo={punto} mapaUrl={data.competition.mapaUrl} />{/if}
             </li>
           {/each}
         </ul>
@@ -104,27 +103,8 @@
     {/if}
 
     {#if data.competition.mapaUrl}
-      <div class="rounded-xl border border-border bg-card p-5 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="font-semibold">Mapa</h2>
-          <a
-            href={data.competition.mapaUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="text-sm text-primary hover:underline"
-          >
-            Abrir en Google Maps
-          </a>
-        </div>
-        {#if mapaEmbebido}
-          <iframe
-            src={mapaEmbebido}
-            title="Mapa de {data.competition.nombre}"
-            loading="lazy"
-            referrerpolicy="no-referrer"
-            class="h-[420px] w-full rounded-lg border border-border"
-          ></iframe>
-        {/if}
+      <div class="rounded-xl border border-border bg-card p-5">
+        <MapaCompeticion mapaUrl={data.competition.mapaUrl} nombre={data.competition.nombre} />
       </div>
     {/if}
   </div>
