@@ -3,6 +3,7 @@ import { getUsers } from "$lib/db";
 import { asignarAdmin } from "$lib/queries/acceso";
 import { createCompetition, getCompetitionBySlug, listComunidadesAutonomas, listProvincias } from "$lib/queries/competitions";
 import { crearAdminDesdeFormulario } from "$lib/server/alta-admin";
+import { leerFormularioMapa } from "$lib/mapas";
 import { createCompetitionSchema, generateSlug } from "$lib/validations-competition";
 import { fail, redirect } from "@sveltejs/kit";
 
@@ -61,10 +62,8 @@ export const actions = {
       .split(",")
       .map((v) => v.trim())
       .filter(Boolean);
-    const tramos = String(form.get("tramos") ?? "")
-      .split(",")
-      .map((v) => v.trim())
-      .filter(Boolean);
+    const mapa = leerFormularioMapa(form);
+    if (!mapa.ok) return fail(400, { error: mapa.error });
     const comunidadAutonomaIdRaw = form.get("comunidadAutonomaId");
     const provinciaIdRaw = form.get("provinciaId");
 
@@ -94,7 +93,9 @@ export const actions = {
       totalMangas,
       minimaLongitud,
       rios,
-      tramos,
+      tramos: mapa.tramos,
+      mapaUrl: mapa.mapaUrl,
+      tramosMapa: mapa.tramosMapa,
       descripcion,
     });
 

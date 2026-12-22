@@ -127,6 +127,13 @@
       "when": 1713657600018,
       "tag": "0018_titulares",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1713657600019,
+      "tag": "0019_mapa_tramos",
+      "breakpoints": true
     }
   ]
 }

@@ -136,3 +136,22 @@ describe("modalidades de competición", () => {
     expect(esModalidadDuos("salmonidos_mosca")).toBe(false);
   });
 });
+
+describe("mapa y tramos", () => {
+  it("son opcionales y se normalizan al crear", () => {
+    const sin = createCompetitionSchema.parse({ ...base, nivel: "nacional" });
+    expect(sin.mapaUrl).toBeNull();
+    expect(sin.tramosMapa).toEqual([]);
+    const con = createCompetitionSchema.parse({
+      ...base,
+      nivel: "nacional",
+      tramosMapa: [{ nombre: "T1", aparcamiento: "42.5, -5.8" }],
+    });
+    expect(con.tramosMapa).toEqual([{ nombre: "T1", tramo: null, aparcamiento: "42.5,-5.8" }]);
+  });
+
+  it("al actualizar otra cosa no se tocan", () => {
+    expect(updateCompetitionSchema.parse({ estado: "en_curso" })).toEqual({ estado: "en_curso" });
+    expect(updateCompetitionSchema.safeParse({ mapaUrl: "https://malo.com" }).success).toBe(false);
+  });
+});

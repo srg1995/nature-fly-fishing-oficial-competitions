@@ -1,6 +1,8 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
   import Alert from "$lib/components/ui/Alert.svelte";
+  import EditorTramos from "$lib/components/ui/EditorTramos.svelte";
+  import { leerMapaUrl, tramosMapaSchema, type TramoMapa } from "$lib/mapas";
   import {
     MODALIDADES_COMPETICION,
     generateSlug,
@@ -49,7 +51,8 @@
   let totalMangas = $state(4);
   let minimaLongitud = $state(19);
   let rios = $state("");
-  let tramos = $state("");
+  let mapaUrl = $state("");
+  let tramosMapa = $state<TramoMapa[]>([]);
   let estado = $state("borrador");
   let stepIdx = $state(0);
 
@@ -88,7 +91,9 @@
           slug.length >= 3 &&
           !!fechaInicio &&
           !!fechaFin &&
-          fechaFin >= fechaInicio
+          fechaFin >= fechaInicio &&
+          leerMapaUrl(mapaUrl).ok &&
+          tramosMapaSchema.safeParse(tramosMapa).success
         );
       default:
         return true;
@@ -120,7 +125,8 @@
     ["Total mangas", String(totalMangas)],
     ["Longitud mínima", `${minimaLongitud} cm`],
     ["Ríos", rios || "—"],
-    ["Tramos", tramos || "—"],
+    ["Tramos", tramosMapa.map((t) => t.nombre).join(", ") || "—"],
+    ["Mapa", mapaUrl || "—"],
   ]);
 
   const input = "w-full rounded-md border border-input bg-background px-3 py-2 text-sm";
@@ -289,9 +295,8 @@
               <label for="rios" class="text-sm font-medium">Ríos (separados por coma)</label>
               <input id="rios" class={input} bind:value={rios} />
             </div>
-            <div class="space-y-1.5 md:col-span-2">
-              <label for="tramos" class="text-sm font-medium">Tramos (separados por coma)</label>
-              <input id="tramos" class={input} bind:value={tramos} />
+            <div class="md:col-span-2">
+              <EditorTramos bind:mapaUrl bind:tramos={tramosMapa} />
             </div>
             <div class="space-y-1.5 md:col-span-2">
               <label for="desc" class="text-sm font-medium">Descripción</label>
@@ -374,7 +379,8 @@
       <input type="hidden" name="totalMangas" value={totalMangas} />
       <input type="hidden" name="minimaLongitud" value={minimaLongitud} />
       <input type="hidden" name="rios" value={rios} />
-      <input type="hidden" name="tramos" value={tramos} />
+      <input type="hidden" name="mapaUrl" value={mapaUrl} />
+      <input type="hidden" name="tramosMapa" value={JSON.stringify(tramosMapa)} />
       <input type="hidden" name="descripcion" value={descripcion} />
       <input type="hidden" name="estado" value={estado} />
       {#each adminIds as id (id)}

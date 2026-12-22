@@ -1,4 +1,5 @@
 import { createAuditEntry, getCatches, getParticipanteById } from "$lib/db";
+import { puntoDeTramo } from "$lib/mapas";
 import { estadoAceptacion, huellaPlica, puedeAceptar, puedeAnotar } from "$lib/plica-pescador";
 import { aceptarPlica, listAceptaciones, listFinalizaciones, plicaFinalizada } from "$lib/queries/aceptaciones";
 import { contextoPescador } from "$lib/server/contexto-pescador";
@@ -21,7 +22,9 @@ export const load = async ({ locals }) => {
 
   // Solo ve las mangas que el admin ha publicado. En las que pesca, la plica
   // que le ha hecho su controlador, para aceptarla.
-  const mangasConPlica = mangas.map((m) => {
+  const mangasConPlica = mangas.map((manga) => {
+    // Solo en las publicadas: en las demás `tramo` no viene.
+    const m = { ...manga, punto: puntoDeTramo(competition.tramosMapa, manga.tramo) };
     if (m.visible && m.rol === "control") {
       // En las que controla: acceso a la plica de río, o por qué aún no.
       const anotar = puedeAnotar(m.manga, mangas, estado);
@@ -67,6 +70,7 @@ export const load = async ({ locals }) => {
       fechaFin: competition.fechaFin,
       totalMangas: competition.totalMangas,
       tallaMinima: Number(competition.minimaLongitud),
+      mapaUrl: competition.mapaUrl,
     },
     mangas: mangasConPlica,
     pescador: {

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
   import Alert from "$lib/components/ui/Alert.svelte";
+  import EnlacesTramo from "$lib/components/ui/EnlacesTramo.svelte";
   import type { ActionData, PageData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -69,6 +70,14 @@
               {/if}
             </span>
           </li>
+          {#if m.visible && m.tramo}
+            <li class="!border-t-0 space-y-2 pb-3">
+              {#if m.punto}<EnlacesTramo tramo={m.punto} mapaUrl={data.competicion.mapaUrl} />{/if}
+              {#if !m.punto?.aparcamiento}
+                <p class="text-sm text-muted-foreground">La organización aún no ha indicado el aparcamiento de este tramo.</p>
+              {/if}
+            </li>
+          {/if}
           {#if m.plica}
             <li class="space-y-2 pb-3">
               <p class="text-sm font-medium">Tu plica de la manga {m.manga}</p>
@@ -117,6 +126,11 @@
           {/if}
         {/each}
       </ul>
+      {#if data.competicion.mapaUrl}
+        <a href={data.competicion.mapaUrl} target="_blank" rel="noopener noreferrer" class="inline-block text-sm text-primary hover:underline">
+          Ver el mapa de la competición
+        </a>
+      {/if}
     </section>
 
     <section class="rounded-xl border bg-card p-4 space-y-2">
