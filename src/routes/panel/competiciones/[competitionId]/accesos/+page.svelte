@@ -29,7 +29,7 @@
     </div>
 
     {#if generadas !== null}
-      <div class="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm">
+      <div class="rounded-lg border border-success-border bg-success-soft p-3 text-sm text-success">
         {generadas === 1 ? "1 credencial generada" : `${generadas} credenciales generadas`}. Las tienes en la tabla.
       </div>
     {/if}

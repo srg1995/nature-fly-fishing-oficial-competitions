@@ -1,7 +1,7 @@
 /**
  * Datos de prueba para ver los roles: un superadmin, dos admins y pescadores.
- * Ana y Luis quedan emparejados (uno pesca y el otro le controla) para probar
- * la plica desde el móvil.
+ * Los seis pescadores tienen lote (por parejas: uno pesca y el otro le
+ * controla) y las mangas 1 y 2 quedan pescadas, finalizadas y aceptadas.
  * Se puede ejecutar varias veces: actualiza lo que ya existe.
  *
  *   bun db:seed:roles
@@ -41,12 +41,19 @@ const COMPETICIONES = [
 ];
 
 const PESCADORES = [
-  { plica: "1", nombre: "Ana", apellidos: "Pescadora Ruiz", nacimiento: "1985-03-07", provincia: "León" },
-  { plica: "2", nombre: "Luis", apellidos: "Lance García", nacimiento: "1979-11-21", provincia: "León" },
-  { plica: "3", nombre: "Eva", apellidos: "Mosca Martín", nacimiento: "1992-06-02", provincia: "Asturias" },
-  { plica: "4", nombre: "Pablo", apellidos: "Trucha López", nacimiento: "1988-01-15", provincia: "Madrid" },
-  { plica: "5", nombre: "Marta", apellidos: "Ninfa Sanz", nacimiento: "1995-09-30", provincia: null },
-  { plica: "6", nombre: "Jorge", apellidos: "Seca Díaz", nacimiento: "1970-04-12", provincia: null },
+  // capturas: medidas (cm) de la manga que pesca entre la 1 y la 2.
+  { plica: "1", nombre: "Ana", apellidos: "Pescadora Ruiz", nacimiento: "1985-03-07", provincia: "León", ac: true,
+    capturas: [36, 33, 31, 28, 25, 22, 21, 20, 17, 15] },
+  { plica: "2", nombre: "Luis", apellidos: "Lance García", nacimiento: "1979-11-21", provincia: "León",
+    capturas: [32, 29, 26, 23, 21, 18] },
+  { plica: "3", nombre: "Eva", apellidos: "Mosca Martín", nacimiento: "1992-06-02", provincia: "Asturias", ac: true,
+    capturas: [42, 34, 30, 27, 24, 20, 16, 14] },
+  { plica: "4", nombre: "Pablo", apellidos: "Trucha López", nacimiento: "1988-01-15", provincia: "Madrid",
+    capturas: [30, 25, 22, 19, 18] },
+  { plica: "5", nombre: "Marta", apellidos: "Ninfa Sanz", nacimiento: "1995-09-30", provincia: null,
+    capturas: [28, 23, 21, 17] },
+  { plica: "6", nombre: "Jorge", apellidos: "Seca Díaz", nacimiento: "1970-04-12", provincia: null,
+    capturas: [35, 31, 26, 24, 22, 20, 19] },
 ];
 
 /** DNI inventado pero con letra de control válida. */
@@ -120,36 +127,37 @@ async function main() {
     pescadores.push({ usuario, password, nombre: `${p.nombre} ${p.apellidos}` });
   }
 
-  // ── Pareja para probar la plica desde el móvil del pescador ──────────────
-  // Ana (lote 1) y Luis (lote 2) comparten tramo en cada manga y se turnan:
-  // en las impares pesca Ana y la controla Luis; en las pares, al revés.
+  // ── Lotes y mangas 1 y 2 ya pescadas ───────────────────────────────────────
+  // Tres parejas (Ana-Luis, Eva-Pablo, Marta-Jorge) que comparten tramo en cada
+  // manga y se turnan: en las impares pesca el primero y le controla el
+  // segundo; en las pares, al revés. El lote de cada uno es su nº de plica.
   const compPrueba = compIds["competicion-de-prueba-roles"];
   const MANGAS = 4;
-  const lote = (pescaEnImpares) =>
+  const PAREJAS = 3;
+  const lote = (pareja, pescaEnImpares) =>
     Array.from({ length: MANGAS }, (_, i) => ({
       manga: i + 1,
-      tramo: String(i + 1),
+      tramo: String(i * PAREJAS + pareja + 1),
       rol: (i % 2 === 0) === pescaEnImpares ? "pesca" : "control",
     }));
-  const loteIds = {};
-  for (const [numero, mangas] of [
-    [1, lote(true)],
-    [2, lote(false)],
-  ]) {
+  await sql`UPDATE participantes SET lote_id = NULL WHERE competition_id = ${compPrueba}`;
+  for (const p of PESCADORES) {
+    const numero = Number(p.plica);
+    const mangas = lote(Math.floor((numero - 1) / 2), numero % 2 === 1);
     const [row] = await sql`
       INSERT INTO lotes (competition_id, numero, mangas)
       VALUES (${compPrueba}, ${numero}, ${sql.json(mangas)})
       ON CONFLICT (competition_id, numero) DO UPDATE SET mangas = EXCLUDED.mangas, updated_at = NOW()
       RETURNING id
     `;
-    loteIds[numero] = row.id;
+    await sql`
+      UPDATE participantes SET lote_id = ${row.id}, alta_competicion = ${p.ac ?? false}
+      WHERE competition_id = ${compPrueba} AND plica = ${p.plica}
+    `;
   }
-  await sql`UPDATE participantes SET lote_id = NULL WHERE competition_id = ${compPrueba}`;
-  await sql`UPDATE participantes SET lote_id = ${loteIds[1]} WHERE usuario = 'ana-1001'`;
-  await sql`UPDATE participantes SET lote_id = ${loteIds[2]} WHERE usuario = 'luis-1002'`;
 
-  // En curso, con las mangas 1 y 2 publicadas y ninguna cerrada. Cada vez que
-  // se ejecuta, las plicas de la competición de prueba empiezan vacías.
+  // En curso, con las mangas 1 y 2 publicadas. Cada vez que se ejecuta, las
+  // plicas de la competición de prueba se vuelven a crear desde cero.
   await sql`
     UPDATE competitions
     SET estado = 'en_curso', total_mangas = ${MANGAS}, minima_longitud = 19, mangas_visibles = 2, mangas_cerradas = 0
@@ -159,10 +167,48 @@ async function main() {
   await sql`DELETE FROM plica_finalizaciones WHERE competition_id = ${compPrueba}`;
   await sql`DELETE FROM catch_records WHERE competition_id = ${compPrueba}`;
 
+  // Plicas de las mangas 1 y 2 como si todo hubiera ido bien: el controlador
+  // apuntó las capturas (cm enteros), finalizó la plica y el pescador la aceptó.
+  const puntosDe = (cm) => (cm < 19 ? 15 : 100 + cm * 20);
+  const participantesPrueba = await sql`
+    SELECT id, plica FROM participantes WHERE competition_id = ${compPrueba}
+  `;
+  const idPorPlica = Object.fromEntries(participantesPrueba.map((r) => [r.plica, r.id]));
+  for (const p of PESCADORES) {
+    const numero = Number(p.plica);
+    const pareja = Math.floor((numero - 1) / 2);
+    const manga = numero % 2 === 1 ? 1 : 2;
+    const tramo = String((manga - 1) * PAREJAS + pareja + 1);
+    const pescadorId = idPorPlica[p.plica];
+    const controladorId = idPorPlica[String(numero % 2 === 1 ? numero + 1 : numero - 1)];
+    const ids = [];
+    for (const [i, cm] of p.capturas.entries()) {
+      const hora = `${String(9 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "40" : "10"}`;
+      const [row] = await sql`
+        INSERT INTO catch_records
+          (competition_id, pescador_id, manga, tramo, rio, longitud_cm, puntos, valida, hora, observaciones)
+        VALUES (${compPrueba}, ${pescadorId}, ${manga}, ${tramo}, 'Río de prueba', ${cm}, ${puntosDe(cm)}, true, ${hora}, '')
+        RETURNING id
+      `;
+      ids.push(`${row.id}:${cm.toFixed(1)}:1`);
+    }
+    // Misma huella que calcula la app (src/lib/plica-pescador.ts).
+    const huella = ids.length === 0 ? "vacia" : ids.sort().join("|");
+    await sql`
+      INSERT INTO plica_finalizaciones (competition_id, pescador_id, manga, controlador_id)
+      VALUES (${compPrueba}, ${pescadorId}, ${manga}, ${controladorId})
+    `;
+    await sql`
+      INSERT INTO plica_aceptaciones (competition_id, pescador_id, manga, huella)
+      VALUES (${compPrueba}, ${pescadorId}, ${manga}, ${huella})
+    `;
+  }
+
   console.log("\n✅ Datos de prueba listos. Accesos:\n");
   for (const u of STAFF) console.log(`  ${u.rol.padEnd(12)} ${u.email.padEnd(24)} ${u.password}`);
   for (const p of pescadores) console.log(`  ${"pescador".padEnd(12)} ${p.usuario.padEnd(24)} ${p.password}   (${p.nombre})`);
-  console.log("\n  Plica: manga 1 → pesca Ana, controla Luis · manga 2 → pesca Luis, controla Ana");
+  console.log("\n  Mangas 1 y 2 rellenas, finalizadas y aceptadas. Parejas: Ana-Luis, Eva-Pablo, Marta-Jorge");
+  console.log("  (en las impares pesca el primero; en las pares, el segundo).");
   console.log("");
 }
 

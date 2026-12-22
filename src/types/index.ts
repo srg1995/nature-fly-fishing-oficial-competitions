@@ -112,6 +112,8 @@ export interface Participante {
   numeroFederativa?: string;
   fechaNacimiento?: string | null;
   provinciaId?: number | null;
+  /** Solo en nacionales y open (en el resto sale de la provincia). */
+  comunidadAutonomaId?: number | null;
   /** Nombres de la provincia y su comunidad autónoma (solo lectura). */
   provincia?: string | null;
   comunidadAutonoma?: string | null;
@@ -123,6 +125,10 @@ export interface Participante {
   password?: string | null;
   /** Nº de inscripción: lo asigna la app. */
   plica: string;
+  /** Pescador de alta competición (AC). */
+  altaCompeticion?: boolean;
+  /** Titular de su comunidad en una nacional: puntúa en la clasificación por comunidad. */
+  titular?: boolean;
   club: string;
   turno: "A" | "B";
   tramo: string;

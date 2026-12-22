@@ -7,21 +7,18 @@ Se crean con `bun db:seed:roles` (después de `bun db:migrate`). Usar siempre co
 | Superadmin              | superadmin@prueba.es | super1234  | Ve y gestiona todas las competiciones |
 | Admin                   | admin@prueba.es      | admin1234  | Solo gestiona "Competición de prueba" |
 | Admin sin competiciones | admin2@prueba.es     | admin1234  | No debe entrar en ninguna             |
-| Pescador                | ana-1001             | trucha1    | Lote 1: pesca en impares, controla en pares |
-| Pescador                | luis-1002            | trucha2    | Lote 2: pesca en pares, controla en impares |
-| Pescador                | eva-1003             | trucha3    | Competición de prueba                 |
-| Pescador                | pablo-1004           | trucha4    | Competición de prueba                 |
-| Pescador                | marta-1005           | trucha5    | Competición de prueba                 |
-| Pescador                | jorge-1006           | trucha6    | Competición de prueba                 |
+| Pescador                | ana-1001             | trucha1    | Lote 1 (AC), pareja de Luis |
+| Pescador                | luis-1002            | trucha2    | Lote 2, pareja de Ana |
+| Pescador                | eva-1003             | trucha3    | Lote 3 (AC), pareja de Pablo |
+| Pescador                | pablo-1004           | trucha4    | Lote 4, pareja de Eva |
+| Pescador                | marta-1005           | trucha5    | Lote 5, pareja de Jorge |
+| Pescador                | jorge-1006           | trucha6    | Lote 6, pareja de Marta |
 
-## Probar la plica entre dos pescadores
+## Lotes y mangas de prueba
 
-El script deja la "Competición de prueba" en curso, con las mangas 1 y 2 publicadas y las plicas vacías (cada vez que se ejecuta borra las capturas, finalizaciones y aceptaciones de esa competición). Ana y Luis comparten tramo en cada manga:
+El script deja la "Competición de prueba" en curso, con las mangas 1 y 2 publicadas. Los seis pescadores van por parejas que comparten tramo: Ana-Luis, Eva-Pablo y Marta-Jorge. En las mangas impares pesca el primero y le controla el segundo; en las pares, al revés. Ana y Eva son de alta competición (AC).
 
-- **Manga 1:** pesca Ana (`ana-1001`), la controla Luis (`luis-1002`).
-- **Manga 2:** pesca Luis, le controla Ana.
-
-Entra como Luis en un navegador y como Ana en otro (o en una ventana privada). En `/pescador`, Luis ve «Hacer la plica» en la manga 1: apunta las medidas en cm enteros y pulsa «Finalizar plica». Ana ve entonces su plica de la manga 1 y el botón «Aceptar plica».
+Las mangas 1 y 2 quedan rellenas como si todo hubiera ido bien: cada controlador apuntó las capturas, finalizó la plica y el pescador la aceptó. Así se ve ya la clasificación y el admin puede cerrar esas mangas y publicar la 3, donde se prueba la plica desde el móvil (pesca Ana y la controla Luis). Cada vez que se ejecuta el script, las plicas de esa competición se vuelven a crear desde cero.
 
 El script también crea "Otra competición de prueba" sin admin, para comprobar que <admin@prueba.es> no la ve.
 

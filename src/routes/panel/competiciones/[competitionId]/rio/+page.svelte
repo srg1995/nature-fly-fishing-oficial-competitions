@@ -158,7 +158,7 @@
 </script>
 
 <div class="mx-auto max-w-md space-y-4">
-  <div class="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm {online ? 'bg-card' : 'border-amber-500/40 bg-amber-500/10'}">
+  <div class="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm {online ? 'bg-card' : 'border-warning-border bg-warning-soft text-warning'}">
     <span>
       {online ? "● Con conexión" : "○ Sin conexión"} ·
       {numPendientes === 0 ? "todo enviado" : `${numPendientes} ${numPendientes === 1 ? "pendiente" : "pendientes"} de enviar`}

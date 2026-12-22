@@ -30,7 +30,7 @@
     {#if form && "error" in form && form.error}
       <div class="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{form.error}</div>
     {:else if form && "creado" in form}
-      <div class="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm">Admin {form.creado} creado.</div>
+      <div class="rounded-lg border border-success-border bg-success-soft p-3 text-sm text-success">Admin {form.creado} creado.</div>
     {/if}
 
     <form method="POST" action="?/crear" use:enhance class="rounded-xl border bg-card p-4 grid gap-3 md:grid-cols-4 md:items-end">

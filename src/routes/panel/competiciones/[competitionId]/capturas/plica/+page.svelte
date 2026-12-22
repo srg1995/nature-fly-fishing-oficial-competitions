@@ -59,7 +59,7 @@
       {form.error}
     </div>
   {:else if form && "guardada" in form && form.guardada}
-    <div role="status" class="rounded-lg border border-green-600/30 bg-green-600/10 p-3 text-sm">
+    <div role="status" class="rounded-lg border border-success-border bg-success-soft p-3 text-sm text-success">
       Guardada la plica <strong>#{form.guardada.plica}</strong> ({form.guardada.nombre}) · manga {form.guardada.manga}:
       {form.guardada.capturas} capturas, {formatPuntos(form.guardada.puntos)} pts.
     </div>
@@ -122,7 +122,7 @@
     </div>
 
     {#if yaRegistradas > 0}
-      <p role="alert" class="rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-sm">
+      <p role="alert" class="rounded-md border border-warning-border bg-warning-soft p-2 text-sm text-warning">
         Esta plica ya tiene {yaRegistradas} capturas registradas en la manga {manga}. Si la guardas otra vez se sumarán.
       </p>
     {/if}

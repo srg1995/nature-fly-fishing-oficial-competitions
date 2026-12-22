@@ -30,8 +30,14 @@ export const altaParticipanteSchema = z.object({
     .transform((v) => normalizarFechaNacimiento(v))
     .refine((v): v is string => v !== null, "Fecha de nacimiento no válida")
     .refine((v) => v !== null && esFechaNacimientoValida(v), "La fecha de nacimiento debe estar entre 1900 y hoy"),
-  /** Opcional. */
+  /** Opcional. Solo en competiciones sociales, provinciales y autonómicas. */
   provinciaId: z.number().int().positive().nullable().default(null),
+  /** Solo en nacionales (obligatoria) y open (opcional): ver `territorioParaNivel`. */
+  comunidadAutonomaId: z.number().int().positive().nullable().default(null),
+  /** Pescador de alta competición (AC). */
+  altaCompeticion: z.boolean().default(false),
+  /** Titular de su comunidad (solo nacionales, máx. 4 por comunidad). */
+  titular: z.boolean().default(false),
 });
 
 export type AltaParticipante = z.infer<typeof altaParticipanteSchema>;

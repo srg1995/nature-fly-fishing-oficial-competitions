@@ -1,3 +1,5 @@
+import { nombreCortoComunidad } from "./banderas";
+
 /**
  * Datos de alta de un participante: validación del DNI/NIE, fecha de
  * nacimiento y número de inscripción.
@@ -96,4 +98,20 @@ export function buscarProvinciaId(
   const buscado = normalizarNombre(nombre);
   if (buscado === "") return null;
   return provincias.find((p) => normalizarNombre(p.nombre) === buscado)?.id;
+}
+
+/**
+ * Busca la comunidad autónoma por su nombre oficial («Madrid, Comunidad de»)
+ * o el corto («Madrid»), sin distinguir tildes ni mayúsculas.
+ * Devuelve `null` si el nombre está vacío y `undefined` si no existe.
+ */
+export function buscarComunidadId(
+  nombre: string,
+  comunidades: { id: number; nombre: string }[]
+): number | null | undefined {
+  const buscado = normalizarNombre(nombre);
+  if (buscado === "") return null;
+  return comunidades.find(
+    (c) => normalizarNombre(c.nombre) === buscado || normalizarNombre(nombreCortoComunidad(c.nombre)) === buscado
+  )?.id;
 }

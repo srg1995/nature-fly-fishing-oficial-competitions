@@ -65,7 +65,7 @@
       <p class="text-river-200 mt-1 text-sm">Competiciones de pesca a mosca</p>
     </div>
 
-    <div class="rounded-xl border border-white/20 bg-white p-6 shadow-2xl space-y-4">
+    <div class="rounded-xl border border-white/20 bg-card p-6 shadow-2xl space-y-4">
       <div>
         <h2 class="text-xl font-semibold">Iniciar sesión</h2>
         <p class="text-sm text-muted-foreground">

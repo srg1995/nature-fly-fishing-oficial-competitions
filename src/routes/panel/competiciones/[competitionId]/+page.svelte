@@ -52,7 +52,7 @@
                   {t.etiqueta}
                 </button>
               </form>
-              <span class="text-sm {t.bloqueo ? 'text-amber-700' : 'text-muted-foreground'}">
+              <span class="text-sm {t.bloqueo ? 'text-warning' : 'text-muted-foreground'}">
                 {t.bloqueo ?? t.descripcion}
               </span>
             </li>

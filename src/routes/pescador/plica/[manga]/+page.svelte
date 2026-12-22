@@ -140,7 +140,7 @@
       <div
         class="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm {online
           ? 'bg-card'
-          : 'border-amber-500/40 bg-amber-500/10'}"
+          : 'border-warning-border bg-warning-soft text-warning'}"
       >
         <span>
           {online ? "● Con conexión" : "○ Sin conexión"} ·
@@ -172,7 +172,7 @@
         </div>
 
         {#if plica.finalizada}
-          <p class="rounded-lg border border-emerald-600/30 bg-emerald-50 p-3 text-sm font-medium text-emerald-800">
+          <p class="rounded-lg border border-success-border bg-success-soft p-3 text-sm font-medium text-success">
             ✓ Plica finalizada. {plica.pescador.nombre} ya puede revisarla y aceptarla desde su móvil.
           </p>
         {:else}
