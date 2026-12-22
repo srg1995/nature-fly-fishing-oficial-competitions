@@ -22,12 +22,14 @@ export async function getParticipantes(
       p.id, p.nombre, p.apellidos, p.dni, p.numero_licencia AS "numeroLicencia",
       p.numero_federativa AS "numeroFederativa",
       to_char(p.fecha_nacimiento, 'YYYY-MM-DD') AS "fechaNacimiento",
-      p.provincia_id AS "provinciaId", pr.nombre AS "provincia", ca.nombre AS "comunidadAutonoma",
+      p.provincia_id AS "provinciaId", p.comunidad_autonoma_id AS "comunidadAutonomaId",
+      pr.nombre AS "provincia", ca.nombre AS "comunidadAutonoma",
       p.plica, p.usuario, p.password_visible AS "password", p.lote_id AS "loteId", p.club, p.tramo, p.rio,
+      p.alta_competicion AS "altaCompeticion", p.titular,
       p.created_at AS "createdAt", p.updated_at AS "updatedAt"
     FROM participantes p
     LEFT JOIN provincias pr ON pr.id = p.provincia_id
-    LEFT JOIN comunidades_autonomas ca ON ca.id = pr.comunidad_autonoma_id
+    LEFT JOIN comunidades_autonomas ca ON ca.id = COALESCE(p.comunidad_autonoma_id, pr.comunidad_autonoma_id)
     WHERE p.competition_id = ${competitionId}
     ORDER BY length(p.plica), p.plica, p.nombre
   `;
@@ -58,13 +60,14 @@ export async function createParticipante(
   const { rows } = await sql`
     INSERT INTO participantes (
       competition_id, nombre, apellidos, dni, numero_licencia, numero_federativa,
-      fecha_nacimiento, provincia_id, plica, club, tramo, rio
+      fecha_nacimiento, provincia_id, comunidad_autonoma_id, plica, club, tramo, rio, alta_competicion, titular
     )
     VALUES (
       ${competitionId}, ${data.nombre}, ${data.apellidos ?? ""}, ${data.dni ?? null},
       ${data.numeroLicencia ?? ""}, ${data.numeroFederativa ?? ""}, ${data.fechaNacimiento ?? null},
-      ${data.provinciaId ?? null},
-      ${data.plica}, ${data.club}, ${data.tramo}, ${data.rio}
+      ${data.provinciaId ?? null}, ${data.comunidadAutonomaId ?? null},
+      ${data.plica}, ${data.club}, ${data.tramo}, ${data.rio}, ${data.altaCompeticion ?? false},
+      ${data.titular ?? false}
     )
     RETURNING
       id, nombre, apellidos, dni, numero_licencia AS "numeroLicencia",

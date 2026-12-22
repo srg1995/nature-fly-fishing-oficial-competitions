@@ -15,7 +15,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { competitions } from "./competitions";
-import { provincias } from "./geography";
+import { comunidadesAutonomas, provincias } from "./geography";
 import { lotes } from "./lotes";
 import { users } from "./users";
 
@@ -46,7 +46,15 @@ export const participantes = pgTable(
     provinciaId: integer("provincia_id").references(() => provincias.id, {
       onDelete: "set null",
     }),
+    /** Solo en nacionales y open; en el resto sale de la provincia. */
+    comunidadAutonomaId: integer("comunidad_autonoma_id").references(() => comunidadesAutonomas.id, {
+      onDelete: "set null",
+    }),
     plica: varchar("plica", { length: 50 }).notNull().default(""),
+    /** Pescador de alta competición (AC). */
+    altaCompeticion: boolean("alta_competicion").notNull().default(false),
+    /** Titular de su comunidad en una nacional (máx. 4 por comunidad): puntúa por comunidad. */
+    titular: boolean("titular").notNull().default(false),
     club: varchar("club", { length: 255 }).notNull().default(""),
     tramo: varchar("tramo", { length: 100 }).notNull().default(""),
     rio: varchar("rio", { length: 100 }).notNull().default(""),

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buscarComunidadId,
   buscarProvinciaId,
   esDocumentoValido,
   esFechaNacimientoValida,
@@ -82,5 +83,23 @@ describe("buscarProvinciaId", () => {
 
   it("devuelve undefined si la provincia no existe", () => {
     expect(buscarProvinciaId("Atlántida", provincias)).toBeUndefined();
+  });
+});
+
+describe("buscarComunidadId", () => {
+  const comunidades = [
+    { id: 7, nombre: "Castilla y León" },
+    { id: 13, nombre: "Madrid, Comunidad de" },
+  ];
+
+  it("encuentra la comunidad por su nombre oficial o el corto", () => {
+    expect(buscarComunidadId("castilla y leon", comunidades)).toBe(7);
+    expect(buscarComunidadId("Madrid, Comunidad de", comunidades)).toBe(13);
+    expect(buscarComunidadId(" MADRID ", comunidades)).toBe(13);
+  });
+
+  it("devuelve null si está vacía y undefined si no existe", () => {
+    expect(buscarComunidadId("", comunidades)).toBeNull();
+    expect(buscarComunidadId("Atlántida", comunidades)).toBeUndefined();
   });
 });

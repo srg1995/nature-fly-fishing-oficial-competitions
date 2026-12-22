@@ -23,6 +23,13 @@
     --border: 214 32% 88%;
     --input: 214 32% 88%;
     --ring: 201 96% 32%;
+    /* Estados semánticos: texto, fondo suave y borde */
+    --success: 142 72% 26%;
+    --success-soft: 141 84% 93%;
+    --success-border: 142 60% 70%;
+    --warning: 26 90% 32%;
+    --warning-soft: 48 96% 89%;
+    --warning-border: 46 97% 65%;
     --radius: 0.75rem;
   }
 
@@ -46,6 +53,12 @@
     --border: 215 25% 22%;
     --input: 215 25% 22%;
     --ring: 201 96% 52%;
+    --success: 142 69% 58%;
+    --success-soft: 142 50% 14%;
+    --success-border: 142 50% 30%;
+    --warning: 43 96% 60%;
+    --warning-soft: 32 60% 14%;
+    --warning-border: 32 70% 32%;
   }
 }
 

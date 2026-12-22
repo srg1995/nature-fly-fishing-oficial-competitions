@@ -149,7 +149,7 @@
   {/if}
 
   {#if data.problemas.length > 0}
-    <div class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+    <div class="rounded-lg border border-warning-border bg-warning-soft p-3 text-sm text-warning">
       <p class="font-medium">Revisa los lotes antes del sorteo:</p>
       <ul class="mt-1 list-disc pl-5">
         {#each data.problemas as p}<li>{p}</li>{/each}
@@ -177,8 +177,8 @@
                 {#if c}
                   <span
                     class="rounded px-2 py-0.5 text-xs font-medium {c.rol === 'pesca'
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : 'bg-amber-100 text-amber-800'}"
+                      ? 'bg-success-soft text-success'
+                      : 'bg-warning-soft text-warning'}"
                   >
                     {c.rol === "pesca" ? "Pesca" : "Controla"}
                   </span>

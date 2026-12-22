@@ -47,17 +47,17 @@
               {#if !m.visible}
                 <span class="text-muted-foreground">Se verá cuando la organización la publique</span>
               {:else if m.rol === "pesca"}
-                <span class="rounded bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">Pescas</span>
+                <span class="rounded bg-success-soft px-2 py-0.5 text-xs font-medium text-success">Pescas</span>
                 en el tramo <strong>{m.tramo}</strong>
                 {#if m.leControla}<br /><span class="text-muted-foreground">te controla {m.leControla}</span>{/if}
               {:else if m.rol === "control"}
-                <span class="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">Controlas</span>
+                <span class="rounded bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning">Controlas</span>
                 el tramo <strong>{m.tramo}</strong>
                 {#if m.controlaA}<br /><span class="text-muted-foreground">a {m.controlaA}</span>{/if}
                 {#if "anotar" in m && m.anotar}
                   <br /><span class="text-xs text-muted-foreground">No puedes hacer la plica: {m.anotar}.</span>
                 {:else if "anotar" in m && m.finalizada}
-                  <br /><span class="text-sm font-medium text-emerald-700">✓ Plica finalizada</span>
+                  <br /><span class="text-sm font-medium text-success">✓ Plica finalizada</span>
                   <a href="/pescador/plica/{m.manga}" class="text-sm text-primary hover:underline">Ver</a>
                 {:else if "anotar" in m}
                   <br /><a
@@ -98,10 +98,10 @@
                 </p>
               {/if}
               {#if m.plica.aceptacion === "aceptada"}
-                <p class="text-sm font-medium text-emerald-700">✓ Plica aceptada</p>
+                <p class="text-sm font-medium text-success">✓ Plica aceptada</p>
               {:else if m.plica.abierta}
                 {#if m.plica.aceptacion === "cambiada"}
-                  <p class="text-sm text-amber-700">Tu plica ha cambiado desde que la aceptaste: revísala y vuelve a aceptarla.</p>
+                  <p class="text-sm text-warning">Tu plica ha cambiado desde que la aceptaste: revísala y vuelve a aceptarla.</p>
                 {/if}
                 <form method="POST" action="?/aceptar" use:enhance>
                   <input type="hidden" name="manga" value={m.manga} />

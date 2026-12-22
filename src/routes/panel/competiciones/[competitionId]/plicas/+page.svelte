@@ -130,7 +130,7 @@
   </section>
 
   {#if data.sinLote > 0}
-    <div class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+    <div class="rounded-lg border border-warning-border bg-warning-soft p-3 text-sm text-warning">
       {data.sinLote === 1 ? "Hay 1 pescador sin lote" : `Hay ${data.sinLote} pescadores sin lote`}: sale en todas
       las mangas hasta que se lo asignes en <a href="lotes" class="underline">Lotes</a>.
     </div>
@@ -151,8 +151,8 @@
           class="ml-1 rounded px-1.5 py-0.5 text-[10px] font-medium {m.estado === 'cerrada'
             ? 'bg-muted text-muted-foreground'
             : m.estado === 'publicada'
-              ? 'bg-emerald-100 text-emerald-800'
-              : 'bg-amber-100 text-amber-800'}"
+              ? 'bg-success-soft text-success'
+              : 'bg-warning-soft text-warning'}"
         >
           {m.estado === "cerrada" ? "cerrada" : m.estado === "publicada" ? "publicada" : "oculta"}
         </span>
@@ -189,7 +189,7 @@
             <td class="px-4 py-2">
               {f.pescador.nombre} {f.pescador.apellidos ?? ""}
               {#if f.pescador.sinLote}
-                <span class="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">sin lote</span>
+                <span class="ml-1 rounded bg-warning-soft px-1.5 py-0.5 text-xs text-warning">sin lote</span>
               {/if}
             </td>
             <td class="px-4 py-2">{[f.rio, f.tramo].filter(Boolean).join(" · ") || "—"}</td>
@@ -221,9 +221,9 @@
             <td class="px-4 py-2 text-right font-semibold">{f.puntos}</td>
             <td class="px-4 py-2">
               {#if f.aceptacion === "aceptada"}
-                <span class="text-emerald-700">✓ Sí</span>
+                <span class="text-success">✓ Sí</span>
               {:else if f.aceptacion === "cambiada"}
-                <span class="text-amber-700" title="La plica cambió después de que el pescador la aceptara">Cambiada</span>
+                <span class="text-warning" title="La plica cambió después de que el pescador la aceptara">Cambiada</span>
               {:else if f.finalizada}
                 <span class="text-muted-foreground" title="El controlador la ha finalizado">Pendiente</span>
               {:else}
@@ -296,7 +296,7 @@
                     class="h-9 w-full rounded-md border border-input bg-background px-2"
                   />
                   <p id="talla-{l.clave}" class="text-xs {l.longitudCm !== null && l.longitudCm < data.tallaMinima
-                    ? 'text-amber-600'
+                    ? 'text-warning'
                     : 'text-muted-foreground'}">
                     {l.longitudCm === null
                       ? `Mínima ${tallaCm}`

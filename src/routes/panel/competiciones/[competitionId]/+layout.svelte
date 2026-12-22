@@ -14,7 +14,6 @@
     { href: "lotes", label: "Lotes", soloAdmin: true },
     { href: "plicas", label: "Plicas", soloAdmin: true },
     { href: "clasificacion", label: "Clasificación", soloAdmin: false },
-    { href: "resultados", label: "Resultados", soloAdmin: false },
     { href: "accesos", label: "Accesos de pescadores", soloAdmin: true },
     { href: "admin", label: "Administración", soloAdmin: true },
   ].filter((t) => esAdmin || !t.soloAdmin);

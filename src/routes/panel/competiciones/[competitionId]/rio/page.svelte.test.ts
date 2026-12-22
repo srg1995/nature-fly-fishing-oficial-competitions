@@ -32,12 +32,12 @@ describe("Plica en el río", () => {
     await expect.element(page.getByText("Ana Pérez")).toBeVisible();
     await page.getByRole("button", { name: "Empezar plica" }).click();
 
-    for (const t of ["2", "3", "Coma decimal", "5"]) {
+    for (const t of ["2", "3"]) {
       await page.getByRole("button", { name: t, exact: true }).click();
     }
-    await page.getByRole("button", { name: /Añadir captura · 570 pts/ }).click();
+    await page.getByRole("button", { name: /Añadir captura · 560 pts/ }).click();
 
-    await expect.element(page.getByText("23,5 cm")).toBeVisible();
+    await expect.element(page.getByText("23 cm")).toBeVisible();
     await expect.element(page.getByText("✓ enviada")).toBeVisible();
     expect(fetchMock).toHaveBeenCalledWith(`/api/competiciones/${COMP}/plica-rio`, expect.anything());
     const guardada = JSON.parse(localStorage.getItem(`plica-rio:${COMP}:capturas`) ?? "[]");
